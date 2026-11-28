@@ -1,40 +1,32 @@
-<h1 align="center"><img src="docs/images/readme-banner.svg" alt="Graphait" width="100%"></h1>
-
-<p align="center"><strong>次の質問に、どの回答を使う？</strong></p>
-
-<p align="center">Graphait は Codex や Claude Code との会話をグラフで進めるデスクトップアプリです。<br>
-前の回答から別案を試したり、二つの枝で考えた案を一つの設計文書にまとめたりできます。</p>
-
 <p align="center">
-  <a href="https://github.com/kotek-7/graphait/releases"><img src="https://img.shields.io/github/v/release/kotek-7/graphait?label=release&amp;color=6847dc" alt="最新リリース"></a>
-  <a href="https://github.com/kotek-7/graphait/actions/workflows/desktop.yml"><img src="https://github.com/kotek-7/graphait/actions/workflows/desktop.yml/badge.svg?branch=main" alt="デスクトップ版のビルドとテスト"></a>
+  <img src="docs/images/readme-banner.svg" alt="Graphait" width="720">
 </p>
 
-<p align="center"><a href="docs/registries.md"><b>インストール</b></a>　·　<a href="docs/usage.md">使い方</a>　·　<a href="docs/development.md">ソースから起動</a></p>
+Graphait は、Codex CLI や Claude Code との会話を、枝分かれするカードで進めるデスクトップアプリです。
 
-## 会話を分けて、最後にまとめる
+[インストール](docs/registries.md) · [使い方](docs/usage.md)
 
-「電動ドリル2台の返し忘れを減らしたい」。初回起動時のサンプル「ロボ研の工具貸出」は、この相談から始まります。一枚のカードに質問と回答が入り、線をたどると、どの回答が次の質問に使われたかが分かります。
+AI エージェントと長く話していると、脇道でした質問の話が、そのあとの回答にまで混ざってしまうことがあります。Graphait では、質問とその回答が一枚のカードになります。次の質問をどの回答の下で出すかによって、引き継がれる会話が決まります。
 
-| グラフ上の位置 | サンプルで相談したこと |
-| --- | --- |
-| 左の枝 | 同じ型の2台をどう見分ける？　本体に番号を貼り、借りた番号を記録します。 |
-| 右の枝 | 返却前に誰に知らせる？　当番が貸出ノートを確認し、借りた本人にだけ連絡します。 |
-| 合流したカード | 両方の回答を選び、貸出から返却までを3ステップにまとめます。 |
-| 青緑の文書カード | 合流した回答から作った設計文書です。元の回答と並べて読んだり、Markdown で保存したりできます。 |
+![「ロボ研の工具貸出」の会話グラフ。最初の回答から二つの枝が伸び、最後のカードで合流している](docs/images/conversation.png)
 
-<p align="center"><a href="docs/images/tool-loan-document.png"><img src="docs/images/tool-loan-document.png" alt="二つに分かれた会話が貸出手順の回答で合流し、その下に青緑の設計文書がつながる開発版の画面" width="760"></a><br><sub>開発版の画面。クリックすると原寸で開きます。</sub></p>
+初めて起動すると、この「ロボ研の工具貸出」のサンプルが開きます。ドリルの貸出ルールを相談した回答の下で、「2 台をどう見分ける？」と「誰にいつ知らせる？」を別々に聞いています。そのため、片方の枝で話した内容はもう片方の回答に入りません。最後のカードでは両方の回答を選んで引き継ぎ、貸出手順を一つにまとめています。
 
-## 自分の相談を始める
+同じ回答の下でもう一度質問すると、前の案を残したまま、別の案が横に並びます。回答までの会話を設計文書にまとめて、Markdown で保存することもできます。生成済みの回答があとから書き換わることはありません。会話とカードの配置は端末に保存されるので、次に起動したときも続きから使えます。
 
-[インストールガイド](docs/registries.md)からお使いの OS を選んでください。macOS は Homebrew または DMG、Windows は Scoop またはインストーラー、Linux は DEB・RPM に対応しています。サンプルの回答と作成済みの文書は、エージェントの設定前でも読めます。
+## はじめる
 
-1. 使いたい Codex CLI または Claude Code をインストールしてログインします。
-2. 左上の Space 名を押し、新しい相談に名前を付けます。右上の「設定」でエージェントを選びます。
-3. 空のカードに質問を書き、<kbd>Enter</kbd> で送信します。別案を試したくなったら、元の回答の下からもう一度質問してみてください。
+サンプルを見るだけなら、ほかに準備はいりません。新しい回答を生成するには、[Codex CLI](https://github.com/openai/codex) か [Claude Code](https://docs.anthropic.com/en/docs/claude-code) をインストールしてログインしておく必要があります。
 
-会話や下書き、カードの配置、設計文書は Space ごとに端末に保存されます。次に起動すると前回の Space が開きます。[回答の選び方と設計文書の保存方法](docs/usage.md)
+- [インストールと更新](docs/registries.md)：macOS、Windows、Linux 向けの配布ファイルと、Homebrew・Scoop でのインストール方法
+- [会話グラフの使い方](docs/usage.md)：サンプルを使って、分岐・合流・設計文書を試す手順
 
-## 開発
+## 開発に参加する
 
-手元で起動してコードを変更する人は[開発者ガイド](docs/development.md)を参照してください。テストとリリースの手順も載せています。コーディングエージェント向けの作業指示は `AGENTS.md` にあります。
+ソースからの起動、PR 前の確認、リリース手順は[開発者ガイド](docs/development.md)にまとめています。設計については、[会話履歴と設計文書](docs/conversation.md)と[会話グラフの表示と操作](docs/interface.md)を参照してください。
+
+コーディングエージェント向けの指示は [AGENTS.md](AGENTS.md) にあります。
+
+## ライセンス
+
+[MIT License](LICENSE)
