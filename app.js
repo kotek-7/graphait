@@ -17,17 +17,52 @@ const samples = [
   {id:2,x:388,y:0,parents:[1],instruction:'初参加の人も提案しやすくするには？',output:'書くのは本のタイトルと、みんなに聞いてみたいことを一つだけ。名前は書かなくてもよいことにして、当日は進行役が代わりに読み上げます。'},
   {id:3,x:388,y:325,parents:[1],instruction:'投票を使わない方法も考えたい。',output:''}
 ];
-const key=previousKey+'.vertical';
+const nodeWidth=480, halfWidth=nodeWidth/2, columnGap=44;
+world.style.setProperty('--node-width',nodeWidth+'px');
+const oldKey=previousKey+'.vertical';
+const key=oldKey+'.wide';
 let needsLayout=false;
 let nodes;
 try { nodes = JSON.parse(localStorage.getItem(key)); } catch {}
-if (!Array.isArray(nodes) || !nodes.length) {
+if(!Array.isArray(nodes)) {
+  try {nodes=JSON.parse(localStorage.getItem(oldKey));} catch {}
+  if(Array.isArray(nodes)) {
+    for(const n of nodes) n.x*= (nodeWidth+columnGap)/344;
+    localStorage.setItem(key,JSON.stringify(nodes));
+  }
+}
+if (!Array.isArray(nodes)) {
   try { nodes=JSON.parse(localStorage.getItem(previousKey)); } catch {}
   if(!Array.isArray(nodes)||!nodes.length) nodes=historyGraph?.nodes??samples;
   needsLayout=true;
 }
 const byId = id => nodes.find(node => node.id === id);
-const save = () => localStorage.setItem(key, JSON.stringify(nodes));
+let saved=JSON.stringify(nodes);
+const undo=[],redo=[];
+function save() {
+  const next=JSON.stringify(nodes);
+  if(next===saved) return;
+  undo.push(saved);
+  if(undo.length>60) undo.shift();
+  redo.length=0;
+  saved=next;
+  localStorage.setItem(key,next);
+}
+function removeCard(id) {
+  const card=document.getElementById('n'+id);
+  card.querySelectorAll('.reading-preview>.copy').forEach(el=>previewSizes.unobserve(el));
+  sizeObserver.unobserve(card);
+  card.remove();
+  heights.delete(id);
+}
+function restore(from,to) {
+  if(!from.length||pending.size) return;
+  to.push(saved);
+  saved=from.pop();
+  for(const n of nodes) removeCard(n.id);
+  nodes=JSON.parse(saved);selected.clear();active=null;traced=null;
+  nodes.forEach(render);draw();localStorage.setItem(key,saved);
+}
 const preview=element('div','draft-preview');
 preview.hidden=true;
 preview.setAttribute('aria-hidden','true');
@@ -56,7 +91,7 @@ function view() {
 function fit(items=nodes) {
   if(!items.length) return;
   const left = Math.min(...items.map(n=>n.x)), top = Math.min(...items.map(n=>n.y));
-  const width = Math.max(...items.map(n=>n.x+300))-left;
+  const width = Math.max(...items.map(n=>n.x+widthOf(n)))-left;
   const height = Math.max(...items.map(n=>n.y+document.getElementById('n'+n.id).offsetHeight))-top;
   zoom = Math.max(.2, Math.min(1,(field.clientWidth-48)/width,(field.clientHeight-50)/height));
   dx = (field.clientWidth-width*zoom)/2-left*zoom;
@@ -82,12 +117,59 @@ function updateTrace() {
   }
 }
 const heights=new Map();
+const widthOf=n=>n.width??nodeWidth;
+const centerX=n=>n.x+widthOf(n)/2;
 function bottom(n) {return n.y+(heights.get(n.id)??0);}
 const sizeObserver=new ResizeObserver(entries=>{
   for(const {target} of entries) if(cards.contains(target)) heights.set(Number(target.id.slice(1)),target.offsetHeight);
   draw();
 });
+const frames=element('div','frames');
+world.prepend(frames);
+function drawFrames() {
+  const groups=new Map();
+  for(const n of nodes) if(n.frame) {
+    if(!groups.has(n.frame)) groups.set(n.frame,[]);
+    groups.get(n.frame).push(n);
+  }
+  frames.replaceChildren();
+  for(const group of groups.values()) {
+    const left=Math.min(...group.map(n=>n.x))-18,top=Math.min(...group.map(n=>n.y))-44;
+    const right=Math.max(...group.map(n=>n.x+widthOf(n)))+18;
+    const base=Math.max(...group.map(bottom))+18;
+    const box=element('div','node-frame');
+    Object.assign(box.style,{left:left+'px',top:top+'px',width:right-left+'px',height:base-top+'px'});
+    const label=element('button','frame-name',group[0].frameName||'フレーム');
+    label.onpointerdown=e=>{
+      if(e.button!==0||gesture) return;
+      e.stopPropagation();
+      selected=new Set(group.map(n=>n.id));active=group[0].id;paintSelection();
+      start(e,{kind:'move',origins:group.map(node=>({node,x:node.x,y:node.y}))});
+    };
+    box.append(label);frames.append(box);
+  }
+}
+const nameFrame=element('dialog','finder');
+const frameForm=element('form','');
+const frameInput=element('input','');
+frameInput.placeholder='フレーム名';frameInput.setAttribute('aria-label','フレーム名');
+frameForm.append(frameInput);nameFrame.append(frameForm);document.body.append(nameFrame);
+frameForm.onsubmit=e=>{
+  e.preventDefault();
+  const frame=crypto.randomUUID();
+  for(const id of selected) Object.assign(byId(id),{frame,frameName:frameInput.value.trim()||'フレーム'});
+  nameFrame.close();draw();save();
+};
+function groupSelection() {
+  if(!selected.size) return;
+  frameInput.value='';nameFrame.showModal();frameInput.focus();
+}
+function ungroupSelection() {
+  for(const id of selected) {delete byId(id).frame;delete byId(id).frameName;}
+  draw();save();
+}
 function draw() {
+  drawFrames();
   wires.replaceChildren();
   function curve(x,y,endX,endY,target='') {
     const reach=Math.max(50,Math.abs(endY-y)*.47);
@@ -98,17 +180,19 @@ function draw() {
     return p;
   }
   for(const n of nodes) for(const id of n.parents) {
+    if(gesture?.dragged&&gesture.original===n&&gesture.node.id===id) continue;
     const parent=byId(id);
-    const line=curve(parent.x+150,bottom(parent),n.x+150,n.y,n.id);
+    const line=curve(centerX(parent),bottom(parent),centerX(n),n.y,n.id);
+    line.dataset.source=id;
     if(!n.output && !pending.has(n.id)) addDisconnect(line,n,id);
   }
   if(gesture?.kind==='wire'&&gesture.dragged) {
     const n=gesture.node;
     if(gesture.proposal?.position) {
       const {parents,position}=gesture.proposal;
-      for(const parent of parents) curve(parent.x+150,bottom(parent),position.x+150,position.y).classList.add('proposed');
-    } else if(gesture.reverse) curve(gesture.end.x,gesture.end.y,n.x+150,n.y);
-    else curve(n.x+150,bottom(n),gesture.end.x,gesture.end.y);
+      for(const parent of parents) curve(centerX(parent),bottom(parent),position.x+halfWidth,position.y).classList.add('proposed');
+    } else if(gesture.reverse) curve(gesture.end.x,gesture.end.y,centerX(n),n.y);
+    else curve(centerX(n),bottom(n),gesture.end.x,gesture.end.y);
   }
   updateTrace();
 }
@@ -276,6 +360,8 @@ function render(n) {
   const done=Boolean(n.output), busy=pending.has(n.id);
   const card=element('article','card'+(done?'':' draft'));
   card.id='n'+n.id;
+  card.style.setProperty('--node-width',widthOf(n)+'px');
+  card.classList.toggle('compact',Boolean(n.compact));
   card.onpointerenter=()=>trace(n);
   card.onpointerleave=()=>trace(dropNode(document.activeElement));
   card.addEventListener('focusin',()=>trace(n));
@@ -341,8 +427,11 @@ function render(n) {
   inside.append(bottom); card.append(bar,inside);
   if(!done || n.parents.length) {
     const socket=element('button','socket input'); socket.title='このノードが参照する回答'; socket.dataset.target=n.id;
-    if(!done&&!busy&&!n.parents.length) socket.onpointerdown=e=>{
-      if(e.button===0) start(e,{kind:'wire',node:n,end:point(e),reverse:true});
+    if(!done&&!busy) socket.onpointerdown=e=>{
+      if(e.button!==0) return;
+      if(n.parents.length) {
+        start(e,{kind:'wire',node:byId(n.parents[0]),original:n,end:point(e)});
+      } else start(e,{kind:'wire',node:n,end:point(e),reverse:true});
     };
     card.append(socket);
   }
@@ -351,6 +440,16 @@ function render(n) {
     socket.onpointerdown=e=>{if(e.button===0) start(e,{kind:'wire',node:n,end:point(e)});};
     socket.onclick=e=>{if(e.detail===0) branch(n);};
     card.append(socket);
+  }
+  for(const side of ['left','right']) {
+    const grip=element('div','size-grip '+side);
+    grip.onpointerdown=e=>{
+      if(e.button!==0||gesture) return;
+      e.stopPropagation();
+      selected=new Set([n.id]);active=n.id;paintSelection();
+      start(e,{kind:'resize',node:n,side,initialWidth:widthOf(n)});
+    };
+    card.append(grip);
   }
   const old=document.getElementById(card.id);
   if(old) {
@@ -363,16 +462,16 @@ function render(n) {
   paintSelection();
 }
 function add(x,y,parents=[],instruction='') {
-  const n={id:Math.max(...nodes.map(n=>n.id))+1,x,y,parents,instruction,output:''};
+  const n={id:Math.max(0,...nodes.map(n=>n.id))+1,x,y,parents,instruction,output:''};
   nodes.push(n); save(); render(n);draw();
   document.querySelector('#n'+n.id+' textarea').focus({preventScroll:true});
   return n;
 }
 function branchPosition(n,otherParent) {
   const y=Math.max(bottom(n),otherParent?bottom(otherParent):bottom(n))+80;
-  let x=otherParent?(n.x+otherParent.x)/2:n.x;
+  let x=(otherParent?(centerX(n)+centerX(otherParent))/2:centerX(n))-halfWidth;
   const row=nodes.filter(o=>bottom(o)+24>y && o.y<y+250).sort((a,b)=>a.x-b.x);
-  for(const other of row) if(x+324>other.x && x<other.x+324) x=other.x+344;
+  for(const other of row) if(x+nodeWidth+24>other.x && x<other.x+widthOf(other)+24) x=other.x+widthOf(other)+columnGap;
   return {x,y};
 }
 function branch(n,otherParent,instruction='') {
@@ -392,6 +491,291 @@ function reveal(n) {
   dy+=shift(dy+n.y*zoom,card.offsetHeight*zoom,field.clientHeight);
   view();
 }
+function applyOrigins(g) {
+  for(const {node,x,y} of g.origins) place(node,x,y);
+  draw();
+}
+function place(node,x,y) {
+  node.x=x;node.y=y;
+  const el=document.getElementById('n'+node.id);
+  el.style.left=x+'px';el.style.top=y+'px';
+}
+const axisGuide=element('div','axis-guide');
+axisGuide.hidden=true;
+field.append(axisGuide);
+const feedback=element('output','tool-feedback');
+feedback.hidden=true;field.append(feedback);
+function beginTransform(mode) {
+  if(!selected.size) return;
+  const origins=[...selected].map(id=>{
+    const node=byId(id);
+    return {node,x:node.x,y:node.y,height:heights.get(id)};
+  });
+  const pivot={x:0,y:0};
+  for(const o of origins) {
+    pivot.x+=(o.x+widthOf(o.node)/2)/origins.length;pivot.y+=(o.y+o.height/2)/origins.length;
+  }
+  gesture={kind:'transform',mode,origins,pivot,start:cursor??pivot,axis:null};
+  field.classList.add('transforming');feedback.hidden=false;feedback.value=mode;
+}
+function updateTransform() {
+  const {mode,origins,start,pivot,axis}=gesture;
+  const pointer=cursor??start;
+  const precision=gesture.precise ? 0.1 : 1;
+  const end={x:start.x+(pointer.x-start.x)*precision,y:start.y+(pointer.y-start.y)*precision};
+  const value=gesture.number?.length?Number(gesture.number):NaN;
+  const numeric=Number.isFinite(value);
+  const angle=numeric?value*Math.PI/180:Math.atan2(end.y-pivot.y,end.x-pivot.x)-Math.atan2(start.y-pivot.y,start.x-pivot.x);
+  const factor=numeric?value:Math.hypot(end.x-pivot.x,end.y-pivot.y)/Math.max(1,Math.hypot(start.x-pivot.x,start.y-pivot.y));
+  for(const o of origins) {
+    let x=o.x+widthOf(o.node)/2-pivot.x,y=o.y+o.height/2-pivot.y;
+    if(mode==='G') {
+      const delta=v=>snapping!==Boolean(gesture.ctrl)?Math.round(v/20)*20:v;
+      if(numeric) {
+        if(axis==='Y') y-=value;else x+=value;
+      } else {
+        x+=axis==='Y'?0:delta(end.x-start.x);y+=axis==='X'?0:delta(end.y-start.y);
+      }
+    }
+    if(mode==='S') {if(axis!=='Y') x*=factor;if(axis!=='X') y*=factor;}
+    if(mode==='R') [x,y]=[x*Math.cos(angle)-y*Math.sin(angle),x*Math.sin(angle)+y*Math.cos(angle)];
+    place(o.node,pivot.x+x-widthOf(o.node)/2,pivot.y+y-o.height/2);
+  }
+  feedback.value=mode+(axis?' · '+axis:'')+(gesture.number?'　'+gesture.number:'');
+  axisGuide.hidden=!axis;
+  axisGuide.dataset.axis=axis??'';
+  axisGuide.style.left=axis==='Y'?(dx+pivot.x*zoom)+'px':'0';
+  axisGuide.style.top=axis==='X'?(dy+pivot.y*zoom)+'px':'0';
+  draw();
+}
+function clearTransform() {feedback.hidden=true;axisGuide.hidden=true;field.classList.remove('transforming');}
+function finishTransform() {gesture=null;clearTransform();save();}
+function transformKey(e) {
+  const k=e.key.toUpperCase();
+  if(k==='ENTER'||k===' ') finishTransform();
+  else if(/^[-.0-9]$/.test(k)||k==='BACKSPACE') {
+    const number=gesture.number??'';
+    const next=k==='BACKSPACE'?number.slice(0,-1):number+k;
+    if(/^-?\d*\.?\d*$/.test(next)) gesture.number=next;
+    updateTransform();
+  }
+  else if(['X','Y','C'].includes(k)&&gesture.mode!=='R') {
+    gesture.axis=(k==='C'||gesture.axis===k)?null:k;updateTransform();
+  }
+  e.preventDefault();
+}
+const stroke=document.createElementNS(wires.namespaceURI,'polyline');
+stroke.setAttribute('class','cut-stroke');
+function crosses(a,b,c,d) {
+  const side=(p,q,r)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+  if(Math.max(a.x,b.x)<Math.min(c.x,d.x)||Math.min(a.x,b.x)>Math.max(c.x,d.x)||
+     Math.max(a.y,b.y)<Math.min(c.y,d.y)||Math.min(a.y,b.y)>Math.max(c.y,d.y)) return false;
+  return side(a,b,c)*side(a,b,d)<=0 && side(c,d,a)*side(c,d,b)<=0;
+}
+function cutStep(g,end) {
+  const start=g.points.at(-1);
+  if(start.x===end.x&&start.y===end.y) return;
+  g.points.push(end);
+  for(const path of wires.querySelectorAll(':scope > path[data-source]')) {
+    const target=byId(Number(path.dataset.target));
+    if(target.output||pending.has(target.id)) continue;
+    const length=path.getTotalLength(),steps=Math.max(1,Math.min(256,Math.ceil(length*zoom/6)));
+    let a=path.getPointAtLength(0);
+    for(let i=1;i<=steps;i++) {
+      const b=path.getPointAtLength(length*i/steps);
+      if(crosses(start,end,a,b)) {g.hits.add(path.dataset.source+'-'+target.id);path.classList.add('to-cut');break;}
+      a=b;
+    }
+  }
+  stroke.setAttribute('points',g.points.map(p=>p.x+','+p.y).join(' '));wires.append(stroke);
+}
+const finder=element('dialog','finder');
+const query=element('input','');
+query.type='search';query.placeholder='指示・回答を検索';query.setAttribute('aria-label',query.placeholder);
+const results=element('div','find-results');
+finder.append(query,results);document.body.append(finder);
+let commandSearch=false;
+const commands=[
+  ['ノードを追加','Shift+A',()=>editorKey({code:'KeyA',shiftKey:true})],
+  ['指示・回答を検索','Ctrl+F',()=>openFinder()],
+  ['全体を表示','Home',()=>fit()],
+  ['選択範囲を表示','Num .',()=>fit(nodes.filter(n=>selected.has(n.id)))],
+  ['移動','G',()=>beginTransform('G')],['回転','R',()=>beginTransform('R')],['拡縮','S',()=>beginTransform('S')],
+  ['複製','Shift+D',()=>duplicateSelection()],['縮小表示を切り替える','H',()=>editorKey({code:'KeyH'})],
+  ['フレームにまとめる','F',groupSelection],['フレームから外す','Alt+P',ungroupSelection],
+  ['削除','Delete',deleteSelection],['元に戻す','Ctrl+Z',()=>restore(undo,redo)],['やり直す','Ctrl+Shift+Z',()=>restore(redo,undo)]
+];
+function findNodes() {
+  results.replaceChildren();
+  const term=query.value.trim().toLocaleLowerCase();
+  if(commandSearch) {
+    for(const [label,shortcut,run] of commands) {
+      if(!(label+' '+shortcut).toLocaleLowerCase().includes(term))continue;
+      const item=element('button','command',label);
+      item.append(element('kbd','',shortcut));
+      item.onclick=()=>{finder.close();run();};
+      results.append(item);
+    }
+    if(!results.childElementCount) results.append('一致する操作がありません');
+    return;
+  }
+  for(const n of nodes.filter(n=>(n.instruction+' '+n.output).toLocaleLowerCase().includes(term))) {
+    const button=element('button','','#'+n.id+'　'+(n.instruction||'下書き'));
+    button.onclick=()=>{finder.close();selected=new Set([n.id]);active=n.id;paintSelection();reveal(n);};
+    results.append(button);
+  }
+  if(!results.childElementCount)results.append('一致するノードがありません');
+}
+query.oninput=findNodes;
+finder.onkeydown=e=>{
+  if(e.isComposing)return;
+  if(e.key==='Escape'){e.preventDefault();finder.close();return;}
+  if(e.key==='Enter'&&e.target===query){e.preventDefault();results.querySelector('button')?.click();return;}
+  if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
+  const buttons=Array.from(results.children).filter(el=>el.tagName==='BUTTON');
+  if(!buttons.length)return;
+  const i=buttons.indexOf(document.activeElement);
+  buttons[(i+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length].focus();
+  e.preventDefault();
+};
+function openFinder(commandsOnly=false,anchor=null) {
+  commandSearch=commandsOnly;
+  query.placeholder=commandsOnly?'操作を検索':'指示・回答を検索';query.setAttribute('aria-label',query.placeholder);
+  query.value='';findNodes();finder.showModal();
+  finder.style.margin=anchor?'0':'';
+  finder.style.left=anchor?Math.max(4,Math.min(anchor.clientX,innerWidth-finder.offsetWidth-4))+'px':'';
+  finder.style.top=anchor?Math.max(4,Math.min(anchor.clientY,innerHeight-finder.offsetHeight-4))+'px':'';
+  query.focus();
+}
+function cloneNodes(source,keepInputs,offset={x:0,y:0},commit=true) {
+  const ids=new Map();
+  let next=Math.max(0,...nodes.map(n=>n.id));
+  for(const n of source) ids.set(n.id,++next);
+  for(const n of source) {
+    const parents=n.parents.filter(id=>ids.has(id)||(keepInputs||n.output)&&byId(id)?.output);
+    const copy={id:ids.get(n.id),instruction:n.instruction,output:n.output,
+      x:n.x+offset.x,y:n.y+offset.y,compact:Boolean(n.compact),width:Number.isFinite(n.width)?Math.min(1200,Math.max(220,n.width)):nodeWidth,parents:parents.map(id=>ids.get(id)??id)};
+    nodes.push(copy);render(copy);
+  }
+  selected=new Set(ids.values());active=[...selected].at(-1);paintSelection();draw();if(commit) save();
+}
+function duplicateSelection(keepInputs=false) {
+  if(!selected.size||pending.size) return;
+  cloneNodes(nodes.filter(n=>selected.has(n.id)),keepInputs,{x:0,y:0},false);
+  beginTransform('G');gesture.duplicate=true;
+}
+const clipboardType='application/x-graphait-selection';
+function editingText(target) {
+  return enlarged.open||finder.open||target.closest('input,textarea,[contenteditable=true]')||!window.getSelection().isCollapsed;
+}
+document.addEventListener('copy',e=>{
+  if(gesture||editingText(e.target)||!selected.size) return;
+  const data=nodes.filter(n=>selected.has(n.id));
+  e.clipboardData.setData(clipboardType,JSON.stringify({graph:key,nodes:data}));
+  e.clipboardData.setData('text/plain',data.map(n=>[n.instruction,n.output].join('\n\n')).join('\n\n'));
+  e.preventDefault();
+});
+document.addEventListener('paste',e=>{
+  if(gesture||editingText(e.target)||pending.size) return;
+  const raw=e.clipboardData.getData(clipboardType);
+  if(!raw) return;
+  let data;
+  try {data=JSON.parse(raw);} catch {return;}
+  const source=data?.nodes;
+  if(!Array.isArray(source)||!source.length||!source.every(n=>n&&Number.isSafeInteger(n.id)&&
+    Number.isFinite(n.x)&&Number.isFinite(n.y)&&typeof n.instruction==='string'&&typeof n.output==='string'&&
+    Array.isArray(n.parents)&&n.parents.every(Number.isSafeInteger))) return;
+  if(new Set(source.map(n=>n.id)).size!==source.length) return;
+  // External IDs are meaningful only in their source graph.
+  if(data.graph!==key) {
+    const ids=new Set(source.map(n=>n.id));
+    for(const n of source)n.parents=n.parents.filter(id=>ids.has(id));
+  }
+  const pos=cursor??{x:(field.clientWidth/2-dx)/zoom,y:(field.clientHeight/2-dy)/zoom};
+  cloneNodes(source,data.graph===key,{x:pos.x-halfWidth-Math.min(...source.map(n=>n.x)),y:pos.y-Math.min(...source.map(n=>n.y))});
+  e.preventDefault();
+});
+function deleteSelection() {
+  if(pending.size||!selected.size) return;
+  // Keep every source used by an answer that is staying on the graph.
+  const keep=new Set(nodes.filter(n=>!selected.has(n.id)).map(n=>n.id));
+  const queue=nodes.filter(n=>keep.has(n.id)&&n.output);
+  while(queue.length) for(const id of queue.pop().parents) {
+    if(!keep.has(id)) {keep.add(id);queue.push(byId(id));}
+  }
+  for(const n of nodes) if(!keep.has(n.id)) removeCard(n.id);
+  nodes=nodes.filter(n=>keep.has(n.id));
+  for(const n of nodes) if(n.parents.some(id=>!keep.has(id))) {
+    n.parents=n.parents.filter(id=>keep.has(id));render(n);
+  }
+  selected.clear();active=null;traced=null;paintSelection();draw();save();
+}
+let armed=null,snapping=false,radius=36;
+const brush=element('div','circle-brush');brush.hidden=true;field.append(brush);
+function brushAt(p) {
+  brush.hidden=false;
+  Object.assign(brush.style,{width:radius*2+'px',height:radius*2+'px',left:(dx+p.x*zoom-radius)+'px',top:(dy+p.y*zoom-radius)+'px'});
+}
+function paintCircle(p,subtract) {
+  for(const n of nodes) {
+    const x=Math.max(n.x,Math.min(p.x,n.x+widthOf(n))),y=Math.max(n.y,Math.min(p.y,bottom(n)));
+    if(Math.hypot(p.x-x,p.y-y)*zoom<=radius) {
+      if(subtract) selected.delete(n.id);else selected.add(n.id);
+    }
+  }
+  paintSelection();
+}
+function lassoSelection(g) {
+  for(const n of nodes) {
+    const x=centerX(n),y=(n.y+bottom(n))/2;
+    let inside=false;
+    for(let i=0,j=g.points.length-1;i<g.points.length;j=i++) {
+      const a=g.points[i],b=g.points[j];
+      if((a.y>y)!==(b.y>y)&&x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x) inside=!inside;
+    }
+    if(inside) {if(g.subtract) selected.delete(n.id);else selected.add(n.id);}
+  }
+  paintSelection();stroke.remove();
+}
+function armBox(tool) {armed=tool;brush.hidden=true;if(tool==='circle'&&cursor)brushAt(cursor);field.classList.toggle('armed',Boolean(tool));}
+function editorKey(e) {
+  if(e.altKey&&e.code==='KeyP') {ungroupSelection();return true;}
+  if(e.altKey||finder.open) return false;
+  if(e.code==='KeyF') {groupSelection();return true;}
+  if(e.code==='F3') {openFinder(true);return true;}
+  if(e.code==='KeyJ') {
+    const inputs=nodes.filter(n=>selected.has(n.id)&&n.output);
+    if(!inputs.length) return true;
+    for(const n of nodes) if(selected.has(n.id)&&!n.output&&!pending.has(n.id)) {
+      const ids=inputs.map(i=>i.id);
+      n.parents=e.shiftKey?ids:[...new Set([...n.parents,...ids])];render(n);
+    }
+    save();draw();
+  } else if(e.code==='KeyA'&&e.shiftKey) {
+    const pos=cursor??{x:(field.clientWidth/2-dx)/zoom,y:(field.clientHeight/2-dy)/zoom};
+    reveal(add(pos.x-halfWidth,pos.y));
+  } else if(e.code==='Tab'&&e.shiftKey) snapping=!snapping;
+  else if(e.code==='KeyC') armBox('circle');
+  else if(e.code==='KeyB') armBox(e.shiftKey?'zoomBox':'box');
+  else if(e.code==='Escape'&&armed) armBox(null);
+  else if(e.code==='KeyL') {
+    const initial=new Set(selected);
+    for(const n of nodes) {
+      if(e.shiftKey&&n.parents.some(id=>initial.has(id))) selected.add(n.id);
+      if(!e.shiftKey&&initial.has(n.id)) for(const id of n.parents) selected.add(id);
+    }
+    paintSelection();
+  } else if(e.code==='KeyH'&&!e.shiftKey) {
+    const compact=[...selected].some(id=>!byId(id).compact);
+    for(const id of selected) {const n=byId(id);n.compact=compact;render(n);}
+    draw();save();
+  } else if(e.code==='KeyD'&&e.shiftKey) duplicateSelection();
+  else if(e.code==='Delete'||e.code==='KeyX') deleteSelection();
+  else if(!e.shiftKey&&['KeyG','KeyR','KeyS'].includes(e.code)) beginTransform(e.code.slice(-1));
+  else if(['NumpadAdd','NumpadSubtract'].includes(e.code)) scaleAt(e.code==='NumpadAdd'?1.2:1/1.2,field.clientWidth/2,field.clientHeight/2);
+  else return false;
+  return true;
+}
 function start(e,action) {
   if(gesture) return;
   e.preventDefault();field.setPointerCapture(e.pointerId);
@@ -403,9 +787,32 @@ function start(e,action) {
 }
 // Capture navigation before a socket, editor, or node handles the press.
 field.addEventListener('pointerdown',e=>{
+  if(gesture?.kind==='transform') {
+    e.preventDefault();e.stopPropagation();
+    if(e.button===2) {suppressMenu=true;cancelGesture();}
+    if(e.button===0) finishTransform();
+    return;
+  }
+  cursor=point(e);
+  if(!gesture&&armed==='circle') {
+    e.stopPropagation();e.preventDefault();
+    if(e.button===2) {suppressMenu=true;armBox(null);return;}
+    start(e,{kind:'circle',previous:new Set(selected),subtract:e.button===1||e.shiftKey});
+    paintCircle(cursor,gesture.subtract);return;
+  }
+  if(!gesture&&e.ctrlKey&&e.altKey&&e.button===0) {
+    e.stopPropagation();start(e,{kind:'lasso',points:[cursor],subtract:e.shiftKey});return;
+  }
+  if(!gesture&&e.ctrlKey&&e.button===2) {
+    e.stopPropagation();suppressMenu=true;
+    start(e,{kind:'cut',points:[point(e)],hits:new Set()});return;
+  }
+  if(armed&&e.button===0) {
+    e.stopPropagation();start(e,{kind:armed,previous:new Set(selected),extend:e.shiftKey,subtract:e.ctrlKey});armBox(null);return;
+  }
   if(e.button!==1) return;
   e.stopPropagation();
-  start(e,{kind:'pan'});
+  start(e,{kind:e.ctrlKey?'zoomDrag':'pan',initialZoom:zoom});
 },true);
 field.onpointerdown=e=>{
   if(gesture || e.button!==0 || e.target.closest('.card,.disconnect')) return;
@@ -417,6 +824,7 @@ function boxSelect(g,e) {
   const right=Math.max(g.sx,e.clientX),bottom=Math.max(g.sy,e.clientY);
   marquee.hidden=false;
   Object.assign(marquee.style,{left:left+'px',top:top+'px',width:right-left+'px',height:bottom-top+'px'});
+  if(g.kind==='zoomBox') return;
   selected=g.extend||g.subtract?new Set(g.previous):new Set();
   for(const card of cards.children) {
     const r=card.getBoundingClientRect();
@@ -442,17 +850,48 @@ function wireProposal(g,e) {
     return node?.output&&canConnect(g.node,node)?{draft:g.node,source:node,hover:node}:null;
   }
   if(canConnect(node,g.node)) return {draft:node,source:g.node,hover:node};
+  if(g.original) return null;
   if(canMerge(node,g.node)) return {parents:[g.node,node],position:branchPosition(g.node,node),hover:node};
   if(node) return null;
   const {x,y}=point(e);
-  return {parents:[g.node],position:{x:x-150,y}};
+  return {parents:[g.node],position:{x:x-halfWidth,y}};
 }
+let cursor=null;
 field.onpointermove=e=>{
+  cursor=point(e);
+  if(armed==='circle') brushAt(cursor);
+  if(gesture?.kind==='transform') {gesture.ctrl=e.ctrlKey;gesture.precise=e.shiftKey;updateTransform();return;}
   if(!gesture || gesture.id!==e.pointerId) return;
   const g=gesture, vx=e.clientX-g.sx, vy=e.clientY-g.sy;
   if(Math.hypot(vx,vy)>=4) g.dragged=true;
-  if(g.kind==='box'&&g.dragged) boxSelect(g,e);
+  if(g.kind==='resize') {
+    let width=g.initialWidth+(g.side==='right'?vx:-vx)/zoom;
+    if(snapping!==e.ctrlKey) width=Math.round(width/20)*20;
+    g.node.width=Math.max(220,Math.min(1200,width));
+    const card=document.getElementById('n'+g.node.id);
+    card.style.setProperty('--node-width',g.node.width+'px');
+    place(g.node,g.side==='left'?g.ox+g.initialWidth-g.node.width:g.ox,g.node.y);
+    draw();
+  }
+  if(g.kind==='circle') paintCircle(cursor,g.subtract);
+  if(g.kind==='lasso'&&g.dragged) {
+    g.points.push(cursor);stroke.setAttribute('points',g.points.map(p=>p.x+','+p.y).join(' '));wires.append(stroke);
+  }
+  if(g.kind==='cut'&&g.dragged) cutStep(g,point(e));
+  if(['box','zoomBox'].includes(g.kind)&&g.dragged) boxSelect(g,e);
   if(g.kind==='wire'&&g.dragged) {
+    if(g.original&&g.original.parents.length>1&&!g.picked) {
+      // Pick the incoming curve nearest the pointer as it leaves a multi-input socket.
+      let best=Infinity;
+      for(const path of wires.querySelectorAll(':scope > path[data-target="'+g.original.id+'"]')) {
+        const len=path.getTotalLength();
+        for(let t=1;t>=0;t-=.025) {
+          const p=path.getPointAtLength(t*len),d=Math.hypot(cursor.x-p.x,cursor.y-p.y);
+          if(d<best) {best=d;g.node=byId(Number(path.dataset.source));}
+        }
+      }
+      g.picked=true;
+    }
     const proposal=wireProposal(g,e);
     g.proposal=proposal;
     g.end=point(e);
@@ -460,7 +899,7 @@ field.onpointermove=e=>{
     if(proposal?.hover) document.getElementById('n'+proposal.hover.id).classList.add('hovered');
     if(proposal?.draft) {
       const end=proposal.hover;
-      g.end={x:end.x+150,y:g.reverse?bottom(end):end.y};
+      g.end={x:centerX(end),y:g.reverse?bottom(end):end.y};
     }
     preview.hidden=!proposal?.position;
     if(proposal?.position) {
@@ -469,12 +908,36 @@ field.onpointermove=e=>{
     }
     draw();
   }
+  if(g.kind==='zoomDrag') {
+    const r=field.getBoundingClientRect();scaleAt(g.initialZoom*Math.exp((vx-vy)*.007)/zoom,g.sx-r.left,g.sy-r.top);
+  }
   if(g.kind==='pan') {dx=g.ox+vx;dy=g.oy+vy;view();}
-  if(g.kind==='move'&&g.dragged) moveSelection(g,vx/zoom,vy/zoom);
+  if(g.kind==='move'&&g.dragged) {
+    const snap=snapping!==e.ctrlKey;
+    moveSelection(g,snap?Math.round(vx/zoom/20)*20:vx/zoom,snap?Math.round(vy/zoom/20)*20:vy/zoom);
+  }
 };
 field.onpointerup=e=>{
   if(!gesture || gesture.id!==e.pointerId) return;
   const g=gesture;gesture=null;
+  if(g.kind==='lasso') lassoSelection(g);
+  if(g.kind==='cut') {
+    cutStep(g,point(e));
+    for(const n of nodes) {
+      if(n.output||pending.has(n.id)) continue;
+      const parents=n.parents.filter(id=>!g.hits.has(id+'-'+n.id));
+      if(parents.length!==n.parents.length) {n.parents=parents;render(n);}
+    }
+    stroke.remove();
+  }
+  if(g.kind==='zoomBox') {
+    marquee.hidden=true;
+    if(g.dragged) {
+      const end=point(e),start=point({clientX:g.sx,clientY:g.sy});
+      zoom=Math.max(.2,Math.min(2,field.clientWidth/Math.max(1,Math.abs(start.x-end.x)),field.clientHeight/Math.max(1,Math.abs(start.y-end.y))));
+      dx=field.clientWidth/2-(start.x+end.x)*zoom/2;dy=field.clientHeight/2-(start.y+end.y)*zoom/2;view();
+    }
+  }
   if(g.kind==='box') {
     marquee.hidden=true;
     if(!g.dragged&&!g.extend&&!g.subtract) selected.clear();
@@ -485,7 +948,8 @@ field.onpointerup=e=>{
     clearDragFeedback();
     if(!g.dragged) {draw();return;}
     const proposal=wireProposal(g,e);
-    if(proposal?.draft) {
+    if(proposal?.draft && (!g.original||!g.original.output&&!pending.has(g.original.id))) {
+      if(g.original) {g.original.parents=g.original.parents.filter(id=>id!==g.node.id);render(g.original);}
       proposal.draft.parents.push(proposal.source.id);
       render(proposal.draft);
     } else if(proposal?.position) {
@@ -499,23 +963,48 @@ function cancelGesture() {
   const g=gesture;
   if(!g) return;
   gesture=null;
-  if(field.hasPointerCapture(g.id)) field.releasePointerCapture(g.id);
+  if(g.kind==='transform') {applyOrigins(g);clearTransform();if(g.duplicate)save();}
+  if(g.kind==='cut'||g.kind==='lasso') stroke.remove();
+  if(g.kind==='circle') {selected=g.previous;paintSelection();armBox(null);}
+  if(g.id!==undefined && field.hasPointerCapture(g.id)) field.releasePointerCapture(g.id);
+  if(g.kind==='zoomDrag'){zoom=g.initialZoom;dx=g.ox;dy=g.oy;view();}
+  if(g.kind==='resize') {g.node.width=g.initialWidth;g.node.x=g.ox;render(g.node);}
   if(g.kind==='move') moveSelection(g,0,0);
   if(g.kind==='box') {selected=g.previous;paintSelection();}
   marquee.hidden=true;clearDragFeedback();draw();
 }
 field.onpointercancel=cancelGesture;
-field.onlostpointercapture=cancelGesture;
+field.onlostpointercapture=e=>{if(gesture?.id===e.pointerId)cancelGesture();};
 window.addEventListener('blur',cancelGesture);
 // A second mouse button during capture is reported as mousedown, not pointerdown.
 let suppressMenu=false;
 field.addEventListener('mousedown',e=>{
-  if(e.button===2&&gesture) {e.preventDefault();suppressMenu=true;cancelGesture();}
+  if(e.button===2&&gesture&&gesture.kind!=='cut') {e.preventDefault();suppressMenu=true;cancelGesture();}
 });
-field.oncontextmenu=e=>{if(suppressMenu){e.preventDefault();suppressMenu=false;}};
+field.oncontextmenu=e=>{
+  if(suppressMenu){e.preventDefault();suppressMenu=false;return;}
+  if(gesture||e.target.closest('input,textarea,.response')) return;
+  e.preventDefault();cursor=point(e);
+  const n=dropNode(e.target);
+  if(n&&!selected.has(n.id)){selected=new Set([n.id]);active=n.id;paintSelection();}
+  openFinder(true,e);
+};
 document.addEventListener('keydown',e=>{
+  if(armed==='circle'&&(e.key==='Enter'||e.key==='Escape')&&!gesture){e.preventDefault();armBox(null);return;}
   if(e.key==='Escape'&&gesture) {e.preventDefault();cancelGesture();return;}
-  if(enlarged.open||gesture||e.target.closest('input,textarea,.response,[contenteditable=true]')||e.ctrlKey||e.metaKey) return;
+  if(gesture?.kind==='transform') {
+    gesture.ctrl=e.ctrlKey;gesture.precise=e.shiftKey;
+    transformKey(e);return;
+  }
+  if(nameFrame.open||finder.open||enlarged.open||gesture||e.isComposing||e.target.closest('input,textarea,select,.response,[contenteditable=true]')) return;
+  if(e.ctrlKey||e.metaKey) {
+    if(e.code==='KeyZ') {e.preventDefault();if(e.shiftKey) restore(redo,undo);else restore(undo,redo);}
+    if(e.code==='KeyD'&&e.shiftKey) {e.preventDefault();duplicateSelection(true);}
+    if(e.code==='KeyI') {e.preventDefault();selected=new Set(nodes.filter(n=>!selected.has(n.id)).map(n=>n.id));paintSelection();}
+    if(e.code==='KeyF') {e.preventDefault();openFinder();}
+    return;
+  }
+  if(editorKey(e)) {e.preventDefault();return;}
   if(e.key==='Home') fit();
   else if(e.code==='NumpadDecimal') fit(nodes.filter(n=>selected.has(n.id)));
   else if(e.code==='KeyA'&&!e.shiftKey) {selected=new Set(e.altKey?[]:nodes.map(n=>n.id));paintSelection();}
@@ -526,15 +1015,35 @@ function scaleAt(factor,x,y) {
   const next=Math.max(.2,Math.min(2,zoom*factor));
   dx=x-(x-dx)*next/zoom;dy=y-(y-dy)*next/zoom;zoom=next;view();
 }
+const deviceMode=$('#navigation-device');
+deviceMode.value=localStorage.getItem('graphait.navigation')==='trackpad'?'trackpad':'mouse';
+deviceMode.onchange=()=>localStorage.setItem('graphait.navigation',deviceMode.value);
+document.addEventListener('keyup',e=>{
+  if(gesture?.kind==='transform'&&(e.key==='Control'||e.key==='Shift')){
+    gesture.ctrl=e.ctrlKey;gesture.precise=e.shiftKey;updateTransform();
+  }
+});
 field.addEventListener('wheel',e=>{
-  if(e.target.closest('textarea')&&!e.ctrlKey) return;
+  if(gesture&&gesture.kind!=='circle') {e.preventDefault();return;}
+  if(armed==='circle') {
+    e.preventDefault();radius=Math.max(8,Math.min(180,radius*Math.exp(-e.deltaY*.002)));brushAt(point(e));return;
+  }
+  if(e.target.closest('textarea')&&!e.ctrlKey&&!e.shiftKey) return;
   e.preventDefault();const r=field.getBoundingClientRect();
-  scaleAt(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top);
+  const unit=e.deltaMode===1?16:e.deltaMode===2?field.clientHeight:1;
+  if(deviceMode.value==='trackpad'&&e.ctrlKey) {
+    scaleAt(Math.exp(-e.deltaY*unit*.01),e.clientX-r.left,e.clientY-r.top);
+  } else if(e.ctrlKey||e.shiftKey||e.deltaX||deviceMode.value==='trackpad') {
+    if(e.ctrlKey) dx-=(e.deltaY||e.deltaX)*unit;
+    else if(e.shiftKey) dy-=(e.deltaY||e.deltaX)*unit;
+    else {dx-=e.deltaX*unit;dy-=e.deltaY*unit;}
+    view();
+  } else scaleAt(Math.exp(-e.deltaY*unit*.0015),e.clientX-r.left,e.clientY-r.top);
 },{passive:false});
 $('#fit').onclick=()=>fit();
 $('#minus').onclick=()=>scaleAt(.8,field.clientWidth/2,field.clientHeight/2);
 $('#plus').onclick=()=>scaleAt(1.25,field.clientWidth/2,field.clientHeight/2);
-$('#add').onclick=()=>add((field.clientWidth/2-dx)/zoom-150,(field.clientHeight/2-dy)/zoom-90);
+$('#add').onclick=()=>add((field.clientWidth/2-dx)/zoom-halfWidth,(field.clientHeight/2-dy)/zoom-90);
 labelIcon($('#guide-button'),'help','操作ガイド');
 labelIcon($('#fit'),'fit','グラフ全体を表示');
 labelIcon($('#add'),'plus','ノードを追加');
@@ -551,15 +1060,15 @@ if(needsLayout) {
   for(const row of rows) {
     row.sort((a,b)=>a.y-b.y);
     row.forEach((n,i)=>{
-      n.x=(i-(row.length-1)/2)*344;n.y=y;
+      n.x=(i-(row.length-1)/2)*(nodeWidth+columnGap);n.y=y;
       const card=document.getElementById('n'+n.id);
       card.style.left=n.x+'px';card.style.top=y+'px';
     });
     y+=Math.max(...row.map(n=>heights.get(n.id)))+80;
   }
-  save();
+  save();undo.length=0;
 }
 draw();
-if(historyGraph) {
+if(historyGraph && nodes.length) {
   dx=24;dy=24;view();reveal(nodes[0]);
 } else fit();

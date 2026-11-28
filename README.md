@@ -3,3 +3,7 @@
 Graphait は、AI との設計相談をグラフで進めるツールです。各ノードには指示と回答が一組ずつ並びます。回答の下に次の指示を書くと、そこから会話が続きます。複数の回答を一つの下書きにつないで、まとめて検討することもできます。
 
 UI の設計方針は [AGENTS.md](AGENTS.md) を参照してください。
+
+グラフ上で右クリックするか F3 キーを押すと、操作を検索できます。画面左下の「操作ガイド」から、マウスとトラックパッドの設定を切り替えられます。
+
+グラフ編集の操作は Blender 4.5.0 の左クリック選択設定を参考にしています。割り当ては[標準キーマップ](https://github.com/blender/blender/blob/v4.5.0/scripts/presets/keyconfig/keymap_data/blender_default.py)、移動方向とズームは [View2D](https://github.com/blender/blender/blob/v4.5.0/source/blender/editors/interface/view2d/view2d_ops.cc)、ノードの扱いは[選択](https://github.com/blender/blender/blob/v4.5.0/source/blender/editors/space_node/node_select.cc)・[編集](https://github.com/blender/blender/blob/v4.5.0/source/blender/editors/space_node/node_edit.cc)・[配線](https://github.com/blender/blender/blob/v4.5.0/source/blender/editors/space_node/node_relationships.cc)の実装を参照しています。
