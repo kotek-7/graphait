@@ -4,6 +4,8 @@ import { createInterface } from 'node:readline'
 import { execa } from 'execa'
 import type { CodexTurn } from '../renderer/src/domain/node'
 
+import type { Methods, TurnNotification } from './rpcTypes'
+
 interface RpcMessage {
   id?: number | string
   method?: string
@@ -49,7 +51,7 @@ export class AppServer {
         })
       } else if (message.id !== undefined) {
         this.pending.get(Number(message.id))?.(message)
-      } else if (message.method) {
+      } else if (message.method === 'item/completed' || message.method === 'turn/completed') {
         this.events.emit('notification', message)
       }
     })
@@ -66,7 +68,7 @@ export class AppServer {
       'initialize',
       {
         clientInfo: { name: 'graphait', title: 'Graphait', version: '1' },
-        capabilities: {}
+        capabilities: null
       },
       AbortSignal.any([this.signal, AbortSignal.timeout(15_000)])
     ).then(
@@ -81,6 +83,7 @@ export class AppServer {
   close(message = 'Codex との接続が終了しました。'): void {
     if (this.signal.aborted) return
     this.stopped.abort(new Error(message))
+    this.pending.clear()
     this.child.kill()
   }
 
@@ -89,23 +92,49 @@ export class AppServer {
     this.child.stdin.write(JSON.stringify(message) + '\n')
   }
 
-  async request<T>(method: string, params: object, signal: AbortSignal): Promise<T> {
+  async request<M extends keyof Methods>(
+    method: M,
+    params: Methods[M][0],
+    signal: AbortSignal,
+    onLateResult?: (result: Methods[M][1]) => void
+  ): Promise<Methods[M][1]> {
+    type T = Methods[M][1]
+    signal = AbortSignal.any([signal, this.signal])
     signal.throwIfAborted()
     const id = ++this.serial
-    let abort: () => void = () => {}
-    try {
-      return await new Promise<T>((resolve, reject) => {
-        abort = () => reject(signal.reason)
-        signal.addEventListener('abort', abort, { once: true })
-        this.pending.set(id, (msg) =>
-          msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result as T)
-        )
-        this.write({ id, method, params })
+    let aborted = false
+    const reply = new Promise<T>((resolve, reject) => {
+      const abort = (): void => {
+        aborted = true
+        if (!onLateResult || this.signal.aborted) this.pending.delete(id)
+        reject(signal.reason)
+      }
+      signal.addEventListener('abort', abort, { once: true })
+      this.pending.set(id, (msg) => {
+        this.pending.delete(id)
+        signal.removeEventListener('abort', abort)
+        if (msg.error) reject(new Error(msg.error.message))
+        else if (aborted) onLateResult?.(msg.result as T)
+        else resolve(msg.result as T)
       })
-    } finally {
-      signal.removeEventListener('abort', abort)
-      this.pending.delete(id)
-    }
+      try {
+        this.write({ id, method, params })
+      } catch (error) {
+        this.pending.delete(id)
+        signal.removeEventListener('abort', abort)
+        reject(error)
+      }
+    })
+    return reply
+  }
+
+  private interrupt(threadId: string, turnId: string): void {
+    if (this.signal.aborted) return
+    void this.request(
+      'turn/interrupt',
+      { threadId, turnId },
+      AbortSignal.any([this.signal, AbortSignal.timeout(5000)])
+    ).catch(() => {})
   }
 
   async turn(
@@ -113,33 +142,36 @@ export class AppServer {
     text: string,
     signal: AbortSignal
   ): Promise<{ output: string; codex: CodexTurn }> {
-    const notifications = on(this.events, 'notification', { signal })
+    const notifications = on(this.events, 'notification', { signal }) as NodeJS.AsyncIterator<
+      [TurnNotification]
+    >
     let turnId: string | undefined
     try {
-      const result = await this.request<{ turn: { id: string } }>(
+      const result = await this.request(
         'turn/start',
         {
           threadId,
-          input: [{ type: 'text', text }]
+          input: [{ type: 'text', text, text_elements: [] }]
         },
-        signal
+        signal,
+        // 開始要求の送信後は、画面が先に閉じても応答から ID を回収する。
+        (late) => this.interrupt(threadId, late.turn.id)
       )
       turnId = result.turn.id
       let output = ''
       for await (const [message] of notifications) {
-        const p = message.params
-        if (p?.threadId !== threadId) continue
+        if (message.params.threadId !== threadId) continue
         if (
           message.method === 'item/completed' &&
-          p.turnId === turnId &&
-          p.item.type === 'agentMessage' &&
-          p.item.phase !== 'commentary'
+          message.params.turnId === turnId &&
+          message.params.item.type === 'agentMessage' &&
+          message.params.item.phase !== 'commentary'
         ) {
-          output = p.item.text.trim()
+          output = message.params.item.text.trim()
         }
-        if (message.method === 'turn/completed' && p.turn.id === turnId) {
-          if (p.turn.status !== 'completed')
-            throw new Error(p.turn.error?.message || '生成が中断されました。')
+        if (message.method === 'turn/completed' && message.params.turn.id === turnId) {
+          if (message.params.turn.status !== 'completed')
+            throw new Error(message.params.turn.error?.message || '生成が中断されました。')
           if (!output) throw new Error('Codex から空の回答が返りました。')
           return { output, codex: { threadId, turnId } }
         }
@@ -147,13 +179,7 @@ export class AppServer {
       throw new Error('Codex との接続が終了しました。')
     } finally {
       await notifications.return?.()
-      if (signal.aborted && turnId && !this.signal.aborted) {
-        void this.request(
-          'turn/interrupt',
-          { threadId, turnId },
-          AbortSignal.any([this.signal, AbortSignal.timeout(5000)])
-        ).catch(() => {})
-      }
+      if (signal.aborted && turnId) this.interrupt(threadId, turnId)
     }
   }
 }

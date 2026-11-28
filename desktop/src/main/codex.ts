@@ -1,3 +1,4 @@
+import type { ThreadItemsListResponse } from 'graphait-codex/v2/ThreadItemsListResponse'
 import { AppServer } from './appServer'
 import { documentPrompt, planContinuation, type GenerationAgent } from './generation'
 import type { ArtifactInput } from '../renderer/src/api/types'
@@ -57,8 +58,11 @@ async function contextItems(
     if (item.codex) {
       let cursor: string | null = null
       do {
-        const page: { data: { item: { type: string } }[]; nextCursor: string | null } =
-          await client.request('thread/items/list', { ...item.codex, cursor }, signal)
+        const page: ThreadItemsListResponse = await client.request(
+          'thread/items/list',
+          { ...item.codex, cursor },
+          signal
+        )
         const tools = page.data
           .map((entry) => entry.item)
           .filter((entry) => toolKinds.has(entry.type))
@@ -78,7 +82,7 @@ async function isTip(
   turnId: string,
   signal: AbortSignal
 ): Promise<boolean> {
-  const latest = await client.request<{ data: { id: string; status: string }[] }>(
+  const latest = await client.request(
     'thread/turns/list',
     { threadId, limit: 1, sortDirection: 'desc' },
     signal
@@ -119,9 +123,9 @@ export async function runCodex(
       }
     }
     if (!threadId) {
-      const options = kind === 'document' ? { sandbox: 'read-only' } : {}
+      const options = kind === 'document' ? { sandbox: 'read-only' as const } : {}
       const result = parent
-        ? await client.request<{ thread: { id: string } }>(
+        ? await client.request(
             'thread/fork',
             {
               threadId: parent.threadId,
@@ -131,7 +135,7 @@ export async function runCodex(
             },
             signal
           )
-        : await client.request<{ thread: { id: string } }>('thread/start', options, signal)
+        : await client.request('thread/start', options, signal)
       threadId = result.thread.id
       if (parent && !(await isTip(client, threadId, parent.turnId, signal))) {
         throw new Error(
