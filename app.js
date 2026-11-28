@@ -1,8 +1,10 @@
+import {renderAnswer} from './answer.js';
+
 const $ = selector => document.querySelector(selector);
 const field = $('#field'), world = $('#world'), cards = $('#cards'), wires = $('#wires');
 const key = 'graphait.design.v1';
 const samples = [
-  {id:1,x:0,y:96,parents:[],instruction:'読書会のテーマを決める方法を考えたい。',output:'参加者が読みたい本を一冊ずつ持ち寄り、気になる問いを添えて提案する。集まった問いから、次回のテーマを一つ選ぶ。'},
+  {id:1,x:0,y:96,parents:[],instruction:'読書会のテーマを決める方法を考えたい。',output:'**本に添えた問いからテーマを選びます。**\n\n1. 参加者が読みたい本を一冊ずつ持ち寄る。\n2. それぞれが「この本を読んで話したい問い」を一つ書く。\n3. 集まった問いから、次回に話すテーマを決める。'},
   {id:2,x:388,y:0,parents:[1],instruction:'初参加の人も提案しやすくするには？',output:'本のタイトルと「誰かに聞いてみたいこと」の二項目に絞る。提案は匿名でも受け付け、当日は進行役が読み上げる。'},
   {id:3,x:388,y:325,parents:[1],instruction:'投票を使わない方法も考えたい。',output:''}
 ];
@@ -238,7 +240,7 @@ function render(n) {
   };
   bar.append(expand);
   card.onpointerdown=e=>{
-    if(enlarged.open || gesture || e.button!==0 || e.target.closest('button,input,textarea')) return;
+    if(enlarged.open || gesture || e.button!==0 || e.target.closest('button,input,textarea,.response')) return;
     document.activeElement?.blur();
     const wasSelected=selected.has(n.id);
     if(e.shiftKey && wasSelected && active===n.id) {
@@ -255,7 +257,7 @@ function render(n) {
   const inside=element('div','inside');
 
   if(done) {
-    inside.append(element('p','copy question',n.instruction),element('p','copy response',n.output));
+    inside.append(element('p','copy question',n.instruction),renderAnswer(n.output));
   } else {
     const input=element('textarea','');
     input.placeholder='この文脈で考えたいこと…';
@@ -449,7 +451,7 @@ field.addEventListener('mousedown',e=>{
 field.oncontextmenu=e=>{if(suppressMenu){e.preventDefault();suppressMenu=false;}};
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&gesture) {e.preventDefault();cancelGesture();return;}
-  if(enlarged.open||gesture||e.target.closest('input,textarea,[contenteditable=true]')||e.ctrlKey||e.metaKey) return;
+  if(enlarged.open||gesture||e.target.closest('input,textarea,.response,[contenteditable=true]')||e.ctrlKey||e.metaKey) return;
   if(e.key==='Home') fit();
   else if(e.code==='NumpadDecimal') fit(nodes.filter(n=>selected.has(n.id)));
   else if(e.code==='KeyA'&&!e.shiftKey) {selected=new Set(e.altKey?[]:nodes.map(n=>n.id));paintSelection();}

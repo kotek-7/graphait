@@ -12,6 +12,8 @@ PORT = int(os.environ.get("PORT", 4371))
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         files = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
+        for asset in ("answer.js", "vendor/markdown-it-15.0.3/markdown-it.mjs"):
+            files["/" + asset] = (asset, "text/javascript")
         if self.path not in files:
             return self.send_error(404)
         name, mime = files[self.path]
