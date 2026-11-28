@@ -124,6 +124,3 @@ jobs:
     secrets:
       SCOOP_BUCKET_KEY: ${{ secrets.SCOOP_BUCKET_KEY }}
       HOMEBREW_TAP_KEY: ${{ secrets.HOMEBREW_TAP_KEY }}
-      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
-      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
-      SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
