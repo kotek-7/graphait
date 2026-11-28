@@ -1,7 +1,10 @@
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron'
+import { SpaceDatabase } from './spaces'
+import { loadAgentSettings } from './agentSettings'
+import type { AgentName } from '../preload/settings'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
-import { closeCodex, runCodex } from './codex'
+import { closeCodex, codexAgent } from './codex'
 import icon from '../../resources/icon.png?asset'
 
 function createWindow(): void {
@@ -40,7 +43,13 @@ function createWindow(): void {
 // This method will be called when Electron has finished
 // initialization and is ready to create browser windows.
 // Some APIs can only be used after this event occurs.
-app.whenReady().then(() => {
+if (!app.requestSingleInstanceLock()) app.quit()
+app.on('second-instance', () => {
+  const win = BrowserWindow.getAllWindows()[0]
+  if (win?.isMinimized()) win.restore()
+  win?.focus()
+})
+app.whenReady().then(async () => {
   // Set app user model id for windows
   electronApp.setAppUserModelId('com.electron')
 
@@ -51,25 +60,114 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
+  const settings = loadAgentSettings(
+    join(app.getPath('userData'), 'agent-settings.json'),
+    process.env.GRAPHAIT_AGENT
+  )
+  let database: SpaceDatabase | undefined
+  const db = (): SpaceDatabase =>
+    (database ??= new SpaceDatabase(join(app.getPath('userData'), 'spaces.sqlite')))
+  app.on('will-quit', () => database?.close())
+  const pending = new Map<string, { agent: AgentName; count: number }>()
+
+  function fromApp(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean {
+    return (
+      !!BrowserWindow.fromWebContents(event.sender) && event.senderFrame === event.sender.mainFrame
+    )
+  }
+  function handle<T extends unknown[]>(channel: string, handler: (...args: T) => unknown): void {
+    ipcMain.handle(channel, (event, ...args) => {
+      if (!fromApp(event)) throw new Error('この画面から操作できません。')
+      return handler(...(args as T))
+    })
+  }
+  handle('spaces:list', () => db().list())
+  handle('spaces:create', (name: string) => db().create(name))
+  handle('spaces:select', (id: string) => db().select(id))
+  handle('spaces:load', (id: string) => db().load(id))
+  handle('spaces:apply', (...args: Parameters<SpaceDatabase['apply']>) => db().apply(...args))
+  const activeAgent = (id: string): AgentName | undefined =>
+    db().agent(id) ?? pending.get(id)?.agent
+  handle('settings:get', (id: string) => settings.get(activeAgent(id)))
+  handle('settings:set', (id: string, value: unknown) => {
+    const active = activeAgent(id)
+    settings.set(value)
+    return settings.get(active)
+  })
+
+  let quitting = false
+  app.on('before-quit', () => {
+    quitting = true
+  })
+  const ready = new WeakSet<Electron.WebContents>()
+  const closing = new WeakSet<Electron.WebContents>()
+  ipcMain.on('spaces:ready', (event) => {
+    if (fromApp(event)) ready.add(event.sender)
+  })
+  app.on('browser-window-created', (_, win) => {
+    const contents = win.webContents
+    contents.on('did-start-navigation', (details) => {
+      if (details.isMainFrame && !details.isSameDocument) ready.delete(contents)
+    })
+    win.on('close', (event) => {
+      if (!ready.has(contents) || contents.isCrashed()) return
+      event.preventDefault()
+      if (closing.has(contents)) return
+      closing.add(contents)
+      win.setEnabled(false)
+      contents.send('spaces:closing')
+    })
+  })
+  ipcMain.on('spaces:flushed', (event, saved) => {
+    if (!fromApp(event) || !closing.delete(event.sender)) return
+    const win = BrowserWindow.fromWebContents(event.sender)!
+    if (!saved) {
+      quitting = false
+      win.setEnabled(true)
+      dialog.showErrorBox(
+        '保存できませんでした',
+        'Space の変更を保存できませんでした。もう一度閉じると保存を再試行します。'
+      )
+      return
+    }
+    ready.delete(event.sender)
+    if (quitting) app.quit()
+    else win.close()
+  })
   for (const [channel, kind] of [
-    ['graphait:generate', 'answer'],
-    ['graphait:document', 'document']
+    ['graphait:generate', 'generate'],
+    ['graphait:document', 'createArtifact']
   ] as const) {
-    ipcMain.handle(channel, async (event, input) => {
-      if (
-        !BrowserWindow.fromWebContents(event.sender) ||
-        event.senderFrame !== event.sender.mainFrame
-      ) {
+    ipcMain.handle(channel, async (event, id: string, input) => {
+      if (!fromApp(event)) {
         return { error: 'この画面から生成を開始できません。' }
       }
+      const agentName = activeAgent(id) ?? settings.get().active
+      const binding = pending.get(id) ?? { agent: agentName, count: 0 }
+      pending.set(id, binding)
+      binding.count++
       const controller = new AbortController()
       const cancel = (): void => controller.abort()
       event.sender.once('destroyed', cancel)
       try {
-        return await runCodex(input, kind, controller.signal)
+        const saved =
+          kind === 'generate' ? db().savedAnswer(id, input) : db().savedDocument(id, input)
+        if (saved) return saved
+        const agent =
+          binding.agent === 'claude' ? (await import('./claude')).claudeAgent : codexAgent
+        const readTools = (node: number): unknown[] => db().readTools(id, node)
+        if (kind === 'generate') {
+          const answer = await agent.generate(input, controller.signal, readTools)
+          controller.signal.throwIfAborted()
+          return db().saveAnswer(id, input, answer)
+        }
+        const document = await agent.createArtifact(input, controller.signal, readTools)
+        controller.signal.throwIfAborted()
+        return db().saveDocument(id, input, document, binding.agent)
       } catch (error) {
         return { error: error instanceof Error ? error.message : '生成できませんでした。' }
       } finally {
+        if (--binding.count === 0) pending.delete(id)
         event.sender.removeListener('destroyed', cancel)
       }
     })
@@ -87,7 +185,7 @@ app.whenReady().then(() => {
 // Quit when all windows are closed, except on macOS. There, it's common
 // for applications and their menu bar to stay active until the user quits
 // explicitly with Cmd + Q.
-app.on('before-quit', closeCodex)
+app.on('will-quit', closeCodex)
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {

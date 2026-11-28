@@ -85,7 +85,7 @@ function toChanges(p: Pending): Change[] {
 
 // 書き込みキュー。操作は保存の完了を待たない。変更はここに積まれ、裏で一件ずつ順番に書かれる。
 export function createWriteQueue(
-  repository: GraphRepository,
+  repository: Pick<GraphRepository, 'apply'>,
   { debounceMs = 300, retryDelayMs = 500, maxRetries = 4 }: WriteQueueOptions = {}
 ): WriteQueue {
   let pending = emptyPending()

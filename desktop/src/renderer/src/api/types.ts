@@ -1,29 +1,39 @@
-import type { CodexTurn } from '../domain/node'
+import type { AgentCheckpoint, NodeId } from '../domain/node'
 import type { Mention, Turn } from '../domain/conversation'
 
-export type GenerationContext = (Turn & { codex?: CodexTurn }) | Mention
+export type GenerationContext = (Turn & { checkpoint?: AgentCheckpoint }) | Mention
 
-export interface GenerateInput {
-  instruction: string
-  parent?: CodexTurn
-  // 親のスレッドに含まれない履歴と、明示的に選んだ祖先への言及。
+export interface ArtifactInput {
+  // 回答では親を選択順に、文書では対象ノードを一件だけ指定する。
+  sourceIds?: NodeId[]
   context: GenerationContext[]
 }
 
-export interface ArtifactInput {
-  parent?: CodexTurn
-  // Codex のターンを持たない旧ノードでは、対象までの会話を渡す。
-  context: Turn[]
+export interface GenerateInput extends ArtifactInput {
+  instruction: string
 }
 
 export interface GenerateOutput {
-  codex?: CodexTurn
+  checkpoint: AgentCheckpoint
   output: string
 }
 
-// 画面からバックエンドへ頼む窓口。Electron では preload 経由で Codex CLI を呼び出す。
+export interface ArtifactOutput {
+  output: string
+}
+
+export type AnswerRequest = GenerateInput & { targetId: NodeId }
+export type DocumentRequest = ArtifactInput & { targetId: NodeId }
+
+// チェックポイントを持たない HTTP 版とデモ用の生成 API。
+export interface TextGenerationApi {
+  generate(input: GenerateInput): Promise<{ output: string }>
+  createArtifact(input: ArtifactInput): Promise<ArtifactOutput>
+}
+
+// 画面からバックエンドへ頼む窓口。Space に選んだエージェントを preload 経由で呼ぶ。
 // 失敗したときは、利用者に見せてよい日本語の message を持つ Error で reject する。
 export interface GraphaitApi {
-  generate: (input: GenerateInput) => Promise<GenerateOutput>
-  createArtifact: (input: ArtifactInput) => Promise<GenerateOutput>
+  generate: (input: AnswerRequest) => Promise<GenerateOutput>
+  createArtifact: (input: DocumentRequest) => Promise<ArtifactOutput>
 }

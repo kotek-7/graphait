@@ -5,6 +5,9 @@ export interface CodexTurn {
   turnId: string
 }
 
+export type AgentCheckpoint =
+  ({ agent: 'codex' } & CodexTurn) | { agent: 'claude'; sessionId: string; messageId: string }
+
 // output が空のノードは下書き。回答が入ったノードは、指示・回答・参照元を固定する。
 export interface ChatNode {
   id: NodeId
@@ -17,9 +20,20 @@ export interface ChatNode {
 export interface GraphNode extends ChatNode {
   x: number
   y: number
+  checkpoint?: AgentCheckpoint
+  // 旧バージョンの保存形式。読み込み時に checkpoint に変換する。
   codex?: CodexTurn
   width?: number
   artifact?: { kind: 'design'; markdown: string }
 }
 
 export type Lookup = (id: NodeId) => ChatNode | undefined
+
+export function restoreCheckpoints(nodes: GraphNode[]): GraphNode[] {
+  if (!nodes.some((node) => node.codex)) return nodes
+  return nodes.map((node) => {
+    if (!node.codex) return node
+    const { codex, ...rest } = node
+    return { ...rest, checkpoint: rest.checkpoint ?? { agent: 'codex', ...codex } }
+  })
+}

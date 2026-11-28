@@ -1,5 +1,5 @@
 import type { GraphNode } from '../domain/node'
-import { useGraphStore } from '../store/graphStore'
+import { useGraphStore } from '../persistence'
 import { Icon } from './Icon'
 import { buttonClass, fieldClass } from './styles'
 

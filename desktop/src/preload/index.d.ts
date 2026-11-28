@@ -1,7 +1,11 @@
-import type { GraphaitApi } from '../renderer/src/api/types'
+import type { SettingsApi } from './settings'
+
+import type { SpacesApi, SpaceGenerationApi } from './spaces'
 
 declare global {
   interface Window {
-    api: GraphaitApi
+    api: SpaceGenerationApi
+    spaces: SpacesApi
+    settings: SettingsApi
   }
 }

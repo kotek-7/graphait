@@ -1,11 +1,11 @@
-import type { GraphaitApi } from './types'
+import type { TextGenerationApi } from './types'
 
 const unreachable = 'サーバーに接続できませんでした。もう一度送信してください。'
 const unreadable = '回答を取得できませんでした。もう一度送信してください。'
 
 // server.py の POST /generate と POST /artifact を呼ぶ本物の実装。
 // 接続できないときと、返事を読めないときは、利用者向けの定型文にする。
-export function createHttpApi(baseUrl = ''): GraphaitApi {
+export function createHttpApi(baseUrl = ''): TextGenerationApi {
   async function post(path: string, body: unknown): Promise<{ output: string }> {
     let response: Response
     let data: { output?: unknown; error?: unknown }

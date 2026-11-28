@@ -1,25 +1,74 @@
+import { useEffect, useRef, useState } from 'react'
 import { ReactFlowProvider } from '@xyflow/react'
+import type { Space } from '../../preload/spaces'
+import { openSpace, SpaceContext, type SpaceSession } from './persistence'
 import { AppHeader } from './ui/AppHeader'
 import { EnlargedView } from './ui/EnlargedView'
 import { GraphCanvas } from './ui/GraphCanvas'
 import { ZoomFooter } from './ui/ZoomFooter'
 
-// Space の切替はまだない。当面は、デモの Space の名前を出す。
-const SPACE_NAME = 'ロボ研の工具貸出'
-
-function App(): React.JSX.Element {
-  return (
-    <ReactFlowProvider>
-      <div className="flex h-full flex-col">
-        <AppHeader spaceName={SPACE_NAME} />
-        <main className="relative min-h-0 flex-1">
-          <GraphCanvas />
-        </main>
-        <ZoomFooter />
-      </div>
-      <EnlargedView />
-    </ReactFlowProvider>
-  )
+interface Props {
+  spaces: Space[]
+  initial: SpaceSession
 }
 
+function App({ spaces: initialList, initial }: Props): React.JSX.Element {
+  const [spaces, setSpaces] = useState(initialList)
+  const [session, setSession] = useState(initial)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const switching = useRef(false)
+  const sessions = useRef(new Map([[initial.id, initial]]))
+
+  useEffect(
+    () =>
+      window.spaces.onClose(async () => {
+        const queues = [...sessions.current.values()].map((s) => s.queue)
+        await Promise.all(queues.map((q) => q.flush()))
+        return queues.every((q) => q.status() === 'idle')
+      }),
+    []
+  )
+
+  async function switchSpace(target: { id: string } | { name: string }): Promise<boolean> {
+    if (switching.current) return false
+    switching.current = true
+    setBusy(true)
+    setError('')
+    try {
+      let id: string
+      if ('name' in target) {
+        const created = await window.spaces.create(target.name)
+        setSpaces((list) => [...list, created])
+        id = created.id
+      } else id = target.id
+      const next = sessions.current.get(id) ?? (await openSpace(id))
+      await window.spaces.select(id)
+      sessions.current.set(id, next)
+      setSession(next)
+      return true
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Space を開けませんでした。')
+      return false
+    } finally {
+      switching.current = false
+      setBusy(false)
+    }
+  }
+
+  return (
+    <SpaceContext.Provider key={session.id} value={session}>
+      <ReactFlowProvider>
+        <div className="flex h-full flex-col">
+          <AppHeader spaces={spaces} busy={busy} error={error} switchSpace={switchSpace} />
+          <main className="relative min-h-0 flex-1">
+            <GraphCanvas />
+          </main>
+          <ZoomFooter />
+        </div>
+        <EnlargedView />
+      </ReactFlowProvider>
+    </SpaceContext.Provider>
+  )
+}
 export default App
