@@ -118,19 +118,6 @@ export function GraphCanvas(): React.JSX.Element {
     void setViewport(revealViewport(getViewport(), box, { width, height }), { duration: 200 })
   }, [graphStore, pendingReveal, graph, heights, width, height, getViewport, setViewport])
 
-  // 参照元の選択は Esc で取り消す。
-  const merging = useGraphStore((state) => state.merge !== null)
-  useEffect(() => {
-    if (!merging) return
-    const cancel = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape') return
-      event.preventDefault()
-      graphStore.getState().cancelMerge()
-    }
-    window.addEventListener('keydown', cancel)
-    return () => window.removeEventListener('keydown', cancel)
-  }, [merging, graphStore])
-
   // ホイールの意味は、マウスかトラックパッドかで変わる。React Flow の標準の割り当てでは
   // 表せないので、ホイールは自前で受け、視点を直接動かす。
   useEffect(() => {
@@ -168,6 +155,8 @@ export function GraphCanvas(): React.JSX.Element {
       maxZoom={2}
       nodesConnectable={false}
       deleteKeyCode={null}
+      disableKeyboardA11y
+      panActivationKeyCode={null}
       panOnDrag={[1]}
       panOnScroll={false}
       zoomOnScroll={false}

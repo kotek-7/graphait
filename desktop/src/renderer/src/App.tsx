@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { ReactFlowProvider } from '@xyflow/react'
+import { Shortcuts } from './commands/Shortcuts'
 import type { Space } from '../../preload/spaces'
 import { openSpace, SpaceContext, type SpaceSession } from './persistence'
 import { AppHeader } from './ui/AppHeader'
 import { EnlargedView } from './ui/EnlargedView'
 import { GraphCanvas } from './ui/GraphCanvas'
+import { ShortcutGuide } from './ui/ShortcutGuide'
 import { ZoomFooter } from './ui/ZoomFooter'
 
 interface Props {
@@ -67,6 +69,8 @@ function App({ spaces: initialList, initial }: Props): React.JSX.Element {
           <ZoomFooter />
         </div>
         <EnlargedView />
+        <ShortcutGuide />
+        <Shortcuts />
       </ReactFlowProvider>
     </SpaceContext.Provider>
   )

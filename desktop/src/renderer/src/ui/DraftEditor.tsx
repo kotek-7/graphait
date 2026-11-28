@@ -20,6 +20,13 @@ export function DraftEditor({ node, busy }: { node: GraphNode; busy: boolean }):
         placeholder="質問や指示を入力"
         className={`nodrag w-full resize-y leading-relaxed ${fieldClass} bg-[#222428]`}
         onChange={(event) => setDraftText(node.id, event.target.value)}
+        onKeyDown={(event) => {
+          // Enter で送信し、Shift＋Enter で改行する。日本語入力の変換を確定する Enter では送信しない。
+          if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+          if (event.repeat) return
+          event.preventDefault()
+          submitDraft(node.id)
+        }}
       />
       <button
         type="button"

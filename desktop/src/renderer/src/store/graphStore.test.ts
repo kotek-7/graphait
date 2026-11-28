@@ -344,6 +344,34 @@ describe('graphStore の表示状態', () => {
   })
 })
 
+describe('graphStore のキー操作用の選択', () => {
+  it('focusNode は選択を置き換え、見える位置へ寄せる要求を残す', () => {
+    const store = createGraphStore(demo())
+    store.getState().select(1, true)
+    store.getState().focusNode(3)
+    expect(store.getState().selection).toEqual([3])
+    expect(store.getState().pendingReveal).toBe(3)
+  })
+
+  it('存在しないノードへの focusNode は、何もしない', () => {
+    const store = createGraphStore(demo())
+    store.getState().select(1, true)
+    store.getState().focusNode(99)
+    expect(store.getState().selection).toEqual([1])
+    expect(store.getState().pendingReveal).toBeNull()
+  })
+
+  it('clearSelection は選択を空にする。空なら状態を作り直さない', () => {
+    const store = createGraphStore(demo())
+    store.getState().select(1, true)
+    store.getState().clearSelection()
+    expect(store.getState().selection).toEqual([])
+    const before = store.getState().selection
+    store.getState().clearSelection()
+    expect(store.getState().selection).toBe(before)
+  })
+})
+
 it('合流ノードの設計文書は対象を含む履歴から一度だけ作る', async () => {
   const nodes = demo()
   delete nodes[3].artifact

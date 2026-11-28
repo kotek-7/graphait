@@ -48,6 +48,9 @@ export interface GraphState {
   moveNode: (id: NodeId, position: Position) => void
   applyLayout: (positions: Map<NodeId, Position>) => void
   select: (id: NodeId, selected: boolean) => void
+  // 選択を置き換え、新しく選んだノードが見える位置へ視点を寄せる。キー操作で選択を移すときに使う。
+  focusNode: (id: NodeId) => void
+  clearSelection: () => void
   branch: (parentIds: NodeId[], instruction: string) => NodeId
   clearReveal: () => void
 }
@@ -265,6 +268,15 @@ export function createGraphStore(
           selection: selected ? [...state.selection, id] : state.selection.filter((s) => s !== id)
         }
       }),
+
+    focusNode: (id) => {
+      if (!get().nodes.some((node) => node.id === id)) return
+      set({ selection: [id], pendingReveal: id })
+    },
+
+    clearSelection: () => {
+      if (get().selection.length) set({ selection: [] })
+    },
 
     branch: (parentIds, instruction) => {
       const { nodes, heights } = get()
