@@ -246,6 +246,7 @@ function render(n) {
     enlarged.setAttribute('aria-label','ノード #'+n.id);
     setExpandLabel(expand,true);
     enlarged.showModal();
+    enlarged.scrollTop=0;
   };
   bar.append(expand);
   card.onpointerdown=e=>{
@@ -472,7 +473,7 @@ function scaleAt(factor,x,y) {
   dx=x-(x-dx)*next/zoom;dy=y-(y-dy)*next/zoom;zoom=next;view();
 }
 field.addEventListener('wheel',e=>{
-  if(e.target.closest('textarea,.copy')&&!e.ctrlKey) return;
+  if(e.target.closest('textarea')&&!e.ctrlKey) return;
   e.preventDefault();const r=field.getBoundingClientRect();
   scaleAt(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top);
 },{passive:false});

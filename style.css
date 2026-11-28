@@ -3,11 +3,11 @@
 
 .expand{margin-left:auto;padding:0;width:27px;height:23px;line-height:1;font-size:19px;color:#f6f7f8;background:#0002;border-color:#ffffff35}
 .available:not(.draft){border-color:#a08eb3}
-.enlarged{padding:0;width:min(780px,94vw);max-height:84dvh;border:1px solid #797d84;border-radius:8px;background:#303236;color:inherit}
+.enlarged{padding:0;width:calc(100vw - 24px);height:calc(100dvh - 24px);max-width:none;max-height:none;border:1px solid #797d84;border-radius:8px;background:#303236;color:inherit}
 .enlarged::backdrop{background:#131418aa}
 .enlarged .card{position:static;width:100%;border:0;outline:none}
 .enlarged .bar{cursor:default;position:sticky;top:0}
-.enlarged .inside{padding:clamp(16px,4vw,32px);font-size:17px}
+.enlarged .inside{max-width:1280px;margin:auto;padding:clamp(18px,4vw,60px);font-size:18px}
 .enlarged .copy{max-height:none}
 .enlarged textarea{min-height:160px}
 .enlarged .socket{display:none}
@@ -27,7 +27,7 @@
 .bar{gap:7px;padding:6px 10px}
 .bar>.icon{width:14px;color:#d2dce4}
 .copy.question{font-size:.87em;font-weight:500;line-height:1.55;color:#bac1c9;margin:0 0 12px;padding-bottom:10px;border-bottom:1px solid #44474c}
-.copy.response{margin:0;color:#e9e9ed;white-space:normal;line-height:1.75;max-height:320px;overscroll-behavior:contain;cursor:text;scrollbar-width:thin}
+.copy.response{margin:0;color:#e9e9ed;white-space:normal;line-height:1.75;max-height:320px;cursor:text}
 .inside>.run{display:block;width:36px;margin-left:auto;padding:5px}
 header button,#fit{display:grid;place-items:center;min-height:27px}
 .wait{animation:spin 1.3s linear infinite}
@@ -79,5 +79,10 @@ header button,#fit{display:grid;place-items:center;min-height:27px}
 .response tr:last-child td{border-bottom:0}
 .response>:first-child,.response blockquote>:first-child{margin-top:0}
 .response>:last-child,.response blockquote>:last-child{margin-bottom:0}
-.enlarged .response{max-height:none;overflow:visible;font-size:1rem;line-height:1.85}
+.enlarged .response{max-height:none;overflow:visible;font-size:clamp(17px,1.3vw,20px);line-height:1.85}
 .enlarged .bar{z-index:1}
+
+#cards .copy,#cards .response pre,#cards .table-scroll{overflow:clip}
+#cards textarea{field-sizing:content;overflow:hidden;resize:none}
+.enlarged .response :where(p,ul,ol,blockquote){max-width:78ch}
+@media(max-width:680px){.enlarged{width:100vw;height:100dvh;border:0;border-radius:0}}
