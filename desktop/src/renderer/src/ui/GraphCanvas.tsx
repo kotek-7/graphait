@@ -74,6 +74,7 @@ function Canvas({ graph }: { graph: GraphNode[] }): React.JSX.Element {
       nodesConnectable={false}
       deleteKeyCode={null}
       panOnDrag={[1]}
+      panOnScroll
       selectionOnDrag
     >
       <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
