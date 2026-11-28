@@ -67,14 +67,14 @@ export function AgentSettings(): React.JSX.Element {
         </label>
         {settings?.forced ? (
           <p className="mt-2 text-xs text-ink-muted">
-            起動時の指定により、{names[settings.active]} を使用しています。
+            起動時に指定した {names[settings.active]} を使用中です。
           </p>
         ) : (
           settings &&
           settings.active !== settings.preferred && (
             <p role="status" className="mt-2 text-xs text-ink-muted">
-              この Space では {names[settings.active]} を使います。次回の起動から{' '}
-              {names[settings.preferred]} に切り替わります。
+              この Space は {names[settings.active]} のままです。次回の起動から{' '}
+              {names[settings.preferred]} を使います。
             </p>
           )
         )}
