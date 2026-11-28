@@ -35,10 +35,11 @@ function view() {
   field.style.backgroundSize = 20*zoom+'px '+20*zoom+'px';
   $('#scale').value = Math.round(zoom*100)+'%';
 }
-function fit() {
-  const left = Math.min(...nodes.map(n=>n.x)), top = Math.min(...nodes.map(n=>n.y));
-  const width = Math.max(...nodes.map(n=>n.x+300))-left;
-  const height = Math.max(...nodes.map(n=>n.y+document.getElementById('n'+n.id).offsetHeight))-top;
+function fit(items=nodes) {
+  if(!items.length) return;
+  const left = Math.min(...items.map(n=>n.x)), top = Math.min(...items.map(n=>n.y));
+  const width = Math.max(...items.map(n=>n.x+300))-left;
+  const height = Math.max(...items.map(n=>n.y+document.getElementById('n'+n.id).offsetHeight))-top;
   zoom = Math.max(.2, Math.min(1,(field.clientWidth-48)/width,(field.clientHeight-50)/height));
   dx = (field.clientWidth-width*zoom)/2-left*zoom;
   dy = (field.clientHeight-height*zoom)/2-top*zoom;
@@ -79,7 +80,8 @@ function draw() {
   }
   if(gesture?.kind==='wire') {
     const n=gesture.node;
-    curve(n.x+300,n.y+44,gesture.end.x,gesture.end.y);
+    if(gesture.reverse) curve(gesture.end.x,gesture.end.y,n.x,n.y+44);
+    else curve(n.x+300,n.y+44,gesture.end.x,gesture.end.y);
   }
   updateTrace();
 }
@@ -198,6 +200,17 @@ function followUp(n) {
   };
   return box;
 }
+let selected=new Set(), active=null;
+const marquee=element('div','marquee');
+marquee.hidden=true;
+document.body.append(marquee);
+function paintSelection() {
+  for(const card of cards.children) {
+    const id=Number(card.id.slice(1));
+    card.classList.toggle('selected',selected.has(id));
+    card.classList.toggle('active',selected.has(id)&&active===id);
+  }
+}
 function render(n) {
   const done=Boolean(n.output), busy=pending.has(n.id);
   const card=element('article','card'+(done?'':' draft'));
@@ -220,8 +233,20 @@ function render(n) {
     enlarged.showModal();
   };
   bar.append(expand);
-  bar.onpointerdown=e=>{
-    if(!enlarged.open && !e.target.closest('button')) start(e,{kind:'move',node:n});
+  card.onpointerdown=e=>{
+    if(enlarged.open || gesture || e.button!==0 || e.target.closest('button,input,textarea')) return;
+    document.activeElement?.blur();
+    const wasSelected=selected.has(n.id);
+    if(e.shiftKey && wasSelected && active===n.id) {
+      selected.delete(n.id);active=null;paintSelection();return;
+    }
+    if(!wasSelected&&!e.shiftKey) selected.clear();
+    selected.add(n.id);active=n.id;paintSelection();
+    const origins=Array.from(selected,id=>{
+      const node=byId(id);
+      return {node,x:node.x,y:node.y};
+    });
+    start(e,{kind:'move',node:n,origins,collapse:wasSelected&&!e.shiftKey});
   };
   const inside=element('div','inside');
 
@@ -251,16 +276,20 @@ function render(n) {
   inside.append(bottom); card.append(bar,inside);
   if(!done || n.parents.length) {
     const socket=element('button','socket input'); socket.title='接続元の入力'; socket.dataset.target=n.id;
+    if(!done&&!busy&&!n.parents.length) socket.onpointerdown=e=>{
+      if(e.button===0) start(e,{kind:'wire',node:n,end:point(e),reverse:true});
+    };
     card.append(socket);
   }
   if(done) {
-    const socket=element('button','socket output');socket.title='ドラッグで接続・クリックで分岐';
-    socket.onpointerdown=e=>start(e,{kind:'wire',node:n,end:point(e)});
+    const socket=element('button','socket output');socket.title='ドラッグで接続・分岐';
+    socket.onpointerdown=e=>{if(e.button===0) start(e,{kind:'wire',node:n,end:point(e)});};
     socket.onclick=e=>{if(e.detail===0) branch(n);};
     card.append(socket);
   }
   const old=document.getElementById(card.id);
   if(old) old.replaceWith(card); else cards.append(card);
+  paintSelection();
 }
 function add(x,y,parents=[],instruction='') {
   const n={id:Math.max(...nodes.map(n=>n.id))+1,x,y,parents,instruction,output:''};
@@ -295,55 +324,118 @@ function start(e,action) {
   e.preventDefault();field.setPointerCapture(e.pointerId);
   if(action.kind==='wire') {
     trace(null);
-    for(const n of nodes) if(canConnect(n,action.node)||canMerge(n,action.node)) document.getElementById('n'+n.id).classList.add('available');
+    for(const n of nodes) if(action.reverse?n.output:canConnect(n,action.node)||canMerge(n,action.node)) document.getElementById('n'+n.id).classList.add('available');
   }
   gesture={...action,id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:action.node?.x??dx,oy:action.node?.y??dy};
 }
+// Capture navigation before a socket, editor, or node handles the press.
+field.addEventListener('pointerdown',e=>{
+  if(e.button!==1) return;
+  e.stopPropagation();
+  start(e,{kind:'pan'});
+},true);
 field.onpointerdown=e=>{
-  if(!gesture && (e.button===1 || !e.target.closest('.card'))) start(e,{kind:'pan'});
+  if(gesture || e.button!==0 || e.target.closest('.card,.disconnect')) return;
+  document.activeElement?.blur();
+  start(e,e.pointerType==='touch'?{kind:'pan'}:{kind:'box',previous:new Set(selected),extend:e.shiftKey,subtract:e.ctrlKey});
 };
+function boxSelect(g,e) {
+  const left=Math.min(g.sx,e.clientX),top=Math.min(g.sy,e.clientY);
+  const right=Math.max(g.sx,e.clientX),bottom=Math.max(g.sy,e.clientY);
+  marquee.hidden=false;
+  Object.assign(marquee.style,{left:left+'px',top:top+'px',width:right-left+'px',height:bottom-top+'px'});
+  selected=g.extend||g.subtract?new Set(g.previous):new Set();
+  for(const card of cards.children) {
+    const r=card.getBoundingClientRect();
+    if(r.right<left || r.left>right || r.bottom<top || r.top>bottom) continue;
+    const id=Number(card.id.slice(1));
+    if(g.subtract) selected.delete(id); else selected.add(id);
+  }
+  paintSelection();
+}
+function moveSelection(g,x,y) {
+  for(const origin of g.origins) {
+    const n=origin.node,card=document.getElementById('n'+n.id);
+    n.x=origin.x+x;n.y=origin.y+y;
+    card.style.left=n.x+'px';card.style.top=n.y+'px';
+  }
+  draw();
+}
 field.onpointermove=e=>{
   if(!gesture || gesture.id!==e.pointerId) return;
   const g=gesture, vx=e.clientX-g.sx, vy=e.clientY-g.sy;
-  if(g.kind==='wire') {
-    g.end=point(e);draw();
+  if(Math.hypot(vx,vy)>=4) g.dragged=true;
+  if(g.kind==='box'&&g.dragged) boxSelect(g,e);
+  if(g.kind==='wire'&&g.dragged) {
     const target=document.elementFromPoint(e.clientX,e.clientY);
     const n=dropNode(target);
     cards.querySelector('.hovered')?.classList.remove('hovered');
-    const connect=canConnect(n,g.node);
-    const merge=canMerge(n,g.node);
+    const connect=g.reverse?Boolean(n?.output)&&canConnect(g.node,n):canConnect(n,g.node);
+    const merge=!g.reverse&&canMerge(n,g.node);
+    g.end=connect?{x:n.x+(g.reverse?300:0),y:n.y+44}:point(e);
+    draw();
     if(connect||merge) target.closest('.card').classList.add('hovered');
     hint.replaceChildren(icon(merge||connect?'links':'plus'));
-    hint.hidden=Boolean(n && !connect && !merge);
+    hint.hidden=g.reverse?!connect:Boolean(n && !connect && !merge);
 
     hint.style.left=Math.min(e.clientX+16,innerWidth-hint.offsetWidth-5)+'px';
     hint.style.top=Math.min(e.clientY+16,innerHeight-hint.offsetHeight-5)+'px';
   }
   if(g.kind==='pan') {dx=g.ox+vx;dy=g.oy+vy;view();}
-  if(g.kind==='move') {
-    g.node.x=g.ox+vx/zoom; g.node.y=g.oy+vy/zoom;
-    const card=document.getElementById('n'+g.node.id);
-    card.style.left=g.node.x+'px';card.style.top=g.node.y+'px';draw();
-  }
+  if(g.kind==='move'&&g.dragged) moveSelection(g,vx/zoom,vy/zoom);
 };
 field.onpointerup=e=>{
   if(!gesture || gesture.id!==e.pointerId) return;
   const g=gesture;gesture=null;
+  if(g.kind==='box') {
+    marquee.hidden=true;
+    if(!g.dragged&&!g.extend&&!g.subtract) selected.clear();
+    paintSelection();
+  }
+  if(g.kind==='move'&&!g.dragged&&g.collapse) {selected=new Set([g.node.id]);paintSelection();}
   if(g.kind==='wire') {
-    const target=document.elementFromPoint(e.clientX,e.clientY);
     clearDragFeedback();
+    if(!g.dragged) {draw();return;}
+    const target=document.elementFromPoint(e.clientX,e.clientY);
     const n=dropNode(target);
-    if(canConnect(n,g.node)) {
+    if(g.reverse) {
+      if(n?.output&&canConnect(g.node,n)) {g.node.parents.push(n.id);render(g.node);}
+    } else if(canConnect(n,g.node)) {
       n.parents.push(g.node.id);render(n);
     } else if(canMerge(n,g.node)) branch(g.node,n);
-    else if(Math.hypot(e.clientX-g.sx,e.clientY-g.sy)<4) branch(g.node);
     else if(target && field.contains(target)&&!target.closest('.card')) {
       const p=point(e);reveal(add(p.x,p.y-44,[g.node.id]));
     }
   }
   save();draw();
 };
-field.onpointercancel=()=>{gesture=null;clearDragFeedback();draw();};
+function cancelGesture() {
+  const g=gesture;
+  if(!g) return;
+  gesture=null;
+  if(field.hasPointerCapture(g.id)) field.releasePointerCapture(g.id);
+  if(g.kind==='move') moveSelection(g,0,0);
+  if(g.kind==='box') {selected=g.previous;paintSelection();}
+  marquee.hidden=true;clearDragFeedback();draw();
+}
+field.onpointercancel=cancelGesture;
+field.onlostpointercapture=cancelGesture;
+window.addEventListener('blur',cancelGesture);
+// A second mouse button during capture is reported as mousedown, not pointerdown.
+let suppressMenu=false;
+field.addEventListener('mousedown',e=>{
+  if(e.button===2&&gesture) {e.preventDefault();suppressMenu=true;cancelGesture();}
+});
+field.oncontextmenu=e=>{if(suppressMenu){e.preventDefault();suppressMenu=false;}};
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&gesture) {e.preventDefault();cancelGesture();return;}
+  if(enlarged.open||gesture||e.target.closest('input,textarea,[contenteditable=true]')||e.ctrlKey||e.metaKey) return;
+  if(e.key==='Home') fit();
+  else if(e.code==='NumpadDecimal') fit(nodes.filter(n=>selected.has(n.id)));
+  else if(e.code==='KeyA'&&!e.shiftKey) {selected=new Set(e.altKey?[]:nodes.map(n=>n.id));paintSelection();}
+  else return;
+  e.preventDefault();
+});
 function scaleAt(factor,x,y) {
   const next=Math.max(.2,Math.min(2,zoom*factor));
   dx=x-(x-dx)*next/zoom;dy=y-(y-dy)*next/zoom;zoom=next;view();
@@ -353,7 +445,7 @@ field.addEventListener('wheel',e=>{
   e.preventDefault();const r=field.getBoundingClientRect();
   scaleAt(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top);
 },{passive:false});
-$('#fit').onclick=fit;
+$('#fit').onclick=()=>fit();
 $('#minus').onclick=()=>scaleAt(.8,field.clientWidth/2,field.clientHeight/2);
 $('#plus').onclick=()=>scaleAt(1.25,field.clientWidth/2,field.clientHeight/2);
 $('#add').onclick=()=>add((field.clientWidth/2-dx)/zoom-150,(field.clientHeight/2-dy)/zoom-90);

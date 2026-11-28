@@ -47,3 +47,6 @@ header button,#fit{display:grid;place-items:center;min-height:27px}
 .node-bottom{display:flex;align-items:center;gap:8px;margin-top:12px}
 .context-count{display:inline-flex;align-items:center;gap:3px;color:#c1abcd;font:12px monospace}
 .node-bottom .follow-up{flex:1;min-width:0;margin:0}
+.card.selected{outline:1px solid #e9a25e}
+.card.active{outline:2px solid #f8c793}
+.marquee{position:fixed;pointer-events:none;z-index:3;border:1px dashed #dadfe7;background:#aebed52b}

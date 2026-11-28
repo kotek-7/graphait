@@ -6,3 +6,12 @@
 - **Fuzzy な操作を許容し、結果は明確にする。** 配線先は小さなソケットを正確に狙わなくても、ノード本体で受け付ける。ドラッグ中は接続できる対象を示し、確定後はどの指示と回答が文脈に入るかを配線から確認できるようにする。
 - **作業位置を保つ。** 枝を増やしたときは現在の倍率を保ち、新しいノードが見える範囲だけ移動する。ノードを拡大して戻ったときは元の配置で作業を再開できるようにする。
 - **配置・アイコン・数字で伝わる意味を文章で重ねて説明しない。** 説明を折りたたみやツールチップに移す前に、説明そのものが必要かを判断する。折りたたみを使うかどうかは、中に利用者が必要とする内容があるかで決める。補助情報の表示で入力欄や周囲の作業位置をずらさない。
+
+## Blender の操作仕様を参照するとき
+
+操作を変更する前に、参照バージョンと入力設定を固定し、標準キーマップと該当するオペレーターの実装を両方読む。現行デモの基準は Blender 4.5.0 の左クリック選択設定。選択開始時とドラッグ後の違い、修飾キー、確定、キャンセルまでブラウザの実操作で確認する。
+
+- 移動・選択・配線の割り当ては [blender_default.py](https://github.com/blender/blender/blob/v4.5.0/scripts/presets/keyconfig/keymap_data/blender_default.py) の View2D、Node Editor、Node Link Modal Map を参照する。
+- 矩形とノードの交差判定、選択済みノードの扱いは [node_select.cc](https://github.com/blender/blender/blob/v4.5.0/source/blender/editors/space_node/node_select.cc) を参照する。
+- 配線中の状態と確定・取り消しは [node_relationships.cc](https://github.com/blender/blender/blob/v4.5.0/source/blender/editors/space_node/node_relationships.cc) の node_link_modal を参照する。
+- 空白に配線を落として指示を作る操作、回答本体に落として合流する操作、回答済みターンの入力を固定する仕様は Graphait 固有。タッチでは背景ドラッグで移動できる。
