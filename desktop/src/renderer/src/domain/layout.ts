@@ -5,6 +5,11 @@ export interface Position {
   y: number
 }
 
+// ノードの標準の幅と、段・列の間隔（旧版の nodeWidth・columnGap・分岐時の 80 に対応）。
+export const CARD_WIDTH = 480
+export const COLUMN_GAP = 44
+export const ROW_GAP = 80
+
 export interface LayoutOptions {
   width: number
   gapX: number

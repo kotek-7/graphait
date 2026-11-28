@@ -1,28 +1,41 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import {
   Background,
   BackgroundVariant,
   ReactFlow,
   ReactFlowProvider,
   useNodesInitialized,
-  useNodesState,
   useReactFlow,
-  type Edge
+  useViewportStore,
+  type Edge,
+  type OnNodesChange
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
-import { layoutByDepth } from '../domain/layout'
-import type { GraphNode } from '../domain/node'
-import { CARD_WIDTH, ChatNodeCard, type ChatFlowNode } from './ChatNodeCard'
+import { CARD_WIDTH, COLUMN_GAP, ROW_GAP, layoutByDepth } from '../domain/layout'
+import type { GraphNode, NodeId } from '../domain/node'
+import { useGraphStore } from '../store/graphStore'
+import { ChatNodeCard, type ChatFlowNode } from './ChatNodeCard'
+import { revealViewport } from './viewport'
 
 const nodeTypes = { chat: ChatNodeCard }
 
-function toFlowNodes(graph: GraphNode[]): ChatFlowNode[] {
-  return graph.map((chat) => ({
-    id: String(chat.id),
-    type: 'chat',
-    position: { x: chat.x, y: chat.y },
-    data: { chat }
-  }))
+// 正本はストア。React Flow へは、座標・選択・実測の高さを添えて渡す。
+function toFlowNodes(
+  graph: GraphNode[],
+  heights: Record<NodeId, number>,
+  selection: NodeId[]
+): ChatFlowNode[] {
+  return graph.map((chat) => {
+    const height = heights[chat.id]
+    return {
+      id: String(chat.id),
+      type: 'chat',
+      position: { x: chat.x, y: chat.y },
+      selected: selection.includes(chat.id),
+      measured: height === undefined ? undefined : { width: CARD_WIDTH, height },
+      data: { chat }
+    }
+  })
 }
 
 // 線は保存せず、各ノードの parents から引く。
@@ -36,36 +49,65 @@ function toEdges(graph: GraphNode[]): Edge[] {
   )
 }
 
-function Canvas({ graph }: { graph: GraphNode[] }): React.JSX.Element {
-  const [nodes, setNodes, onNodesChange] = useNodesState(toFlowNodes(graph))
+function Canvas(): React.JSX.Element {
+  const graph = useGraphStore((state) => state.nodes)
+  const heights = useGraphStore((state) => state.heights)
+  const selection = useGraphStore((state) => state.selection)
+  const pendingReveal = useGraphStore((state) => state.pendingReveal)
+  const flowNodes = useMemo(
+    () => toFlowNodes(graph, heights, selection),
+    [graph, heights, selection]
+  )
   const edges = useMemo(() => toEdges(graph), [graph])
   const initialized = useNodesInitialized()
-  const { fitView } = useReactFlow()
+  const { fitView, getViewport, setViewport } = useReactFlow()
+  const width = useViewportStore((state) => state.width)
+  const height = useViewportStore((state) => state.height)
   const laidOut = useRef(false)
+
+  const onNodesChange = useCallback<OnNodesChange<ChatFlowNode>>((changes) => {
+    const store = useGraphStore.getState()
+    for (const change of changes) {
+      if (change.type === 'position' && change.position) {
+        store.moveNode(Number(change.id), change.position)
+      } else if (change.type === 'dimensions' && change.dimensions) {
+        store.setHeight(Number(change.id), change.dimensions.height)
+      } else if (change.type === 'select') {
+        store.select(Number(change.id), change.selected)
+      }
+    }
+  }, [])
 
   // カードの高さは描画後にしか分からない。実測してから配置し、全体を表示する。
   useEffect(() => {
     if (!initialized || laidOut.current) return
     laidOut.current = true
-    const heights = new Map(nodes.map((node) => [Number(node.id), node.measured?.height ?? 0]))
-    const positions = layoutByDepth(graph, {
-      width: CARD_WIDTH,
-      gapX: 44,
-      gapY: 80,
-      heightOf: (id) => heights.get(id) ?? 0
-    })
-    setNodes((current) =>
-      current.map((node) => ({
-        ...node,
-        position: positions.get(Number(node.id)) ?? node.position
-      }))
+    const { nodes, heights: measured, applyLayout } = useGraphStore.getState()
+    applyLayout(
+      layoutByDepth(nodes, {
+        width: CARD_WIDTH,
+        gapX: COLUMN_GAP,
+        gapY: ROW_GAP,
+        heightOf: (id) => measured[id] ?? 0
+      })
     )
     requestAnimationFrame(() => fitView({ padding: 0.12 }))
-  }, [initialized, nodes, graph, setNodes, fitView])
+  }, [initialized, fitView])
+
+  // 新しいノードは、倍率を保ったまま見える分だけ視点を動かす。高さが分かるまで待つ。
+  useEffect(() => {
+    if (pendingReveal === null) return
+    const node = graph.find((candidate) => candidate.id === pendingReveal)
+    const nodeHeight = heights[pendingReveal]
+    if (!node || nodeHeight === undefined) return
+    useGraphStore.getState().clearReveal()
+    const box = { x: node.x, y: node.y, width: node.width ?? CARD_WIDTH, height: nodeHeight }
+    void setViewport(revealViewport(getViewport(), box, { width, height }), { duration: 200 })
+  }, [pendingReveal, graph, heights, width, height, getViewport, setViewport])
 
   return (
     <ReactFlow
-      nodes={nodes}
+      nodes={flowNodes}
       edges={edges}
       nodeTypes={nodeTypes}
       onNodesChange={onNodesChange}
@@ -82,10 +124,10 @@ function Canvas({ graph }: { graph: GraphNode[] }): React.JSX.Element {
   )
 }
 
-export function GraphCanvas({ graph }: { graph: GraphNode[] }): React.JSX.Element {
+export function GraphCanvas(): React.JSX.Element {
   return (
     <ReactFlowProvider>
-      <Canvas graph={graph} />
+      <Canvas />
     </ReactFlowProvider>
   )
 }
