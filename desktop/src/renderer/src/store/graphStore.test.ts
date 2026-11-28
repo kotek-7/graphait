@@ -159,3 +159,20 @@ describe('graphStore の合流', () => {
     expect(() => store.getState().confirmMerge()).toThrow('参照元を選んでいません。')
   })
 })
+
+describe('graphStore の読み込み', () => {
+  it('hydrate は保存済みのノードに入れ替え、初期配置を不要にする', () => {
+    const store = createGraphStore(demo())
+    expect(store.getState().needsLayout).toBe(true)
+    const saved = demo().slice(0, 2)
+    store.getState().hydrate(saved)
+    expect(store.getState().nodes).toBe(saved)
+    expect(store.getState().needsLayout).toBe(false)
+  })
+
+  it('applyLayout のあとは初期配置を不要にする', () => {
+    const store = createGraphStore(demo())
+    store.getState().applyLayout(new Map())
+    expect(store.getState().needsLayout).toBe(false)
+  })
+})

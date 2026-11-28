@@ -16,6 +16,7 @@ import type { GraphNode, NodeId } from '../domain/node'
 import { useGraphStore } from '../store/graphStore'
 import { ChatNodeCard, type ChatFlowNode } from './ChatNodeCard'
 import { MergeBar } from './MergeBar'
+import { SaveStatus } from './SaveStatus'
 import { revealViewport } from './viewport'
 
 const nodeTypes = { chat: ChatNodeCard }
@@ -83,15 +84,17 @@ function Canvas(): React.JSX.Element {
   useEffect(() => {
     if (!initialized || laidOut.current) return
     laidOut.current = true
-    const { nodes, heights: measured, applyLayout } = useGraphStore.getState()
-    applyLayout(
-      layoutByDepth(nodes, {
-        width: CARD_WIDTH,
-        gapX: COLUMN_GAP,
-        gapY: ROW_GAP,
-        heightOf: (id) => measured[id] ?? 0
-      })
-    )
+    const { nodes, heights: measured, needsLayout, applyLayout } = useGraphStore.getState()
+    if (needsLayout) {
+      applyLayout(
+        layoutByDepth(nodes, {
+          width: CARD_WIDTH,
+          gapX: COLUMN_GAP,
+          gapY: ROW_GAP,
+          heightOf: (id) => measured[id] ?? 0
+        })
+      )
+    }
     requestAnimationFrame(() => fitView({ padding: 0.12 }))
   }, [initialized, fitView])
 
@@ -135,6 +138,7 @@ function Canvas(): React.JSX.Element {
     >
       <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
       <MergeBar />
+      <SaveStatus />
     </ReactFlow>
   )
 }
