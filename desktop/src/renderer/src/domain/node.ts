@@ -8,4 +8,12 @@ export interface ChatNode {
   output: string
 }
 
+// グラフ上のノード。設計文書は、そのノードに至る履歴と一対一に対応する。
+export interface GraphNode extends ChatNode {
+  x: number
+  y: number
+  width?: number
+  artifact?: { kind: 'design'; markdown: string }
+}
+
 export type Lookup = (id: NodeId) => ChatNode | undefined
