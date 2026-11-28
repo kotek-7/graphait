@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useViewport } from '@xyflow/react'
-import { useGraphStore } from '../store/graphStore'
+import { useGraphStore } from '../persistence'
 import { Answer } from './Answer'
 import { FollowUp } from './FollowUp'
 import { Icon } from './Icon'

@@ -307,7 +307,7 @@ describe('graphStore の生成', () => {
     store.getState().setDraftText(id, '  書き直した指示  ')
     store.getState().submitDraft(id)
     expect(store.getState().nodes.find((n) => n.id === id)?.instruction).toBe('書き直した指示')
-    expect(store.getState().draftTexts[id]).toBeUndefined()
+    expect(store.getState().pending).toContain(id)
     expect(fake.generate.mock.calls[0][0].instruction).toBe('書き直した指示')
   })
 

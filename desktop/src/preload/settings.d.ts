@@ -7,6 +7,6 @@ export interface AgentPreference {
 }
 
 export interface SettingsApi {
-  get(): Promise<AgentPreference>
-  set(agent: AgentName): Promise<AgentPreference>
+  get(space: string): Promise<AgentPreference>
+  set(space: string, agent: AgentName): Promise<AgentPreference>
 }

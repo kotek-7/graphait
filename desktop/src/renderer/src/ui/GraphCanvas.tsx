@@ -12,7 +12,7 @@ import {
 import '@xyflow/react/dist/style.css'
 import { CARD_WIDTH, COLUMN_GAP, ROW_GAP, layoutByDepth } from '../domain/layout'
 import type { GraphNode, NodeId } from '../domain/node'
-import { useGraphStore } from '../store/graphStore'
+import { useGraphStore, useSpace } from '../persistence'
 import { ChatNodeCard, type ChatFlowNode } from './ChatNodeCard'
 import { MergeBar } from './MergeBar'
 import { SaveStatus } from './SaveStatus'
@@ -53,6 +53,7 @@ function toEdges(graph: GraphNode[], traced: NodeId | null): Edge[] {
 }
 
 export function GraphCanvas(): React.JSX.Element {
+  const { store: graphStore } = useSpace()
   const graph = useGraphStore((state) => state.nodes)
   const heights = useGraphStore((state) => state.heights)
   const selection = useGraphStore((state) => state.selection)
@@ -69,24 +70,27 @@ export function GraphCanvas(): React.JSX.Element {
   const height = useViewportStore((state) => state.height)
   const laidOut = useRef(false)
 
-  const onNodesChange = useCallback<OnNodesChange<ChatFlowNode>>((changes) => {
-    const store = useGraphStore.getState()
-    for (const change of changes) {
-      if (change.type === 'position' && change.position) {
-        store.moveNode(Number(change.id), change.position)
-      } else if (change.type === 'dimensions' && change.dimensions) {
-        store.setHeight(Number(change.id), change.dimensions.height)
-      } else if (change.type === 'select') {
-        store.select(Number(change.id), change.selected)
+  const onNodesChange = useCallback<OnNodesChange<ChatFlowNode>>(
+    (changes) => {
+      const store = graphStore.getState()
+      for (const change of changes) {
+        if (change.type === 'position' && change.position) {
+          store.moveNode(Number(change.id), change.position)
+        } else if (change.type === 'dimensions' && change.dimensions) {
+          store.setHeight(Number(change.id), change.dimensions.height)
+        } else if (change.type === 'select') {
+          store.select(Number(change.id), change.selected)
+        }
       }
-    }
-  }, [])
+    },
+    [graphStore]
+  )
 
   // カードの高さは描画後にしか分からない。実測してから配置し、全体を表示する。
   useEffect(() => {
     if (!initialized || laidOut.current) return
     laidOut.current = true
-    const { nodes, heights: measured, needsLayout, applyLayout } = useGraphStore.getState()
+    const { nodes, heights: measured, needsLayout, applyLayout } = graphStore.getState()
     if (needsLayout) {
       applyLayout(
         layoutByDepth(nodes, {
@@ -98,7 +102,7 @@ export function GraphCanvas(): React.JSX.Element {
       )
     }
     requestAnimationFrame(() => fitView({ padding: 0.12 }))
-  }, [initialized, fitView])
+  }, [initialized, fitView, graphStore])
 
   // 新しいノードは、倍率を保ったまま見える分だけ視点を動かす。高さが分かるまで待つ。
   useEffect(() => {
@@ -106,10 +110,10 @@ export function GraphCanvas(): React.JSX.Element {
     const node = graph.find((candidate) => candidate.id === pendingReveal)
     const nodeHeight = heights[pendingReveal]
     if (!node || nodeHeight === undefined) return
-    useGraphStore.getState().clearReveal()
+    graphStore.getState().clearReveal()
     const box = { x: node.x, y: node.y, width: node.width ?? CARD_WIDTH, height: nodeHeight }
     void setViewport(revealViewport(getViewport(), box, { width, height }), { duration: 200 })
-  }, [pendingReveal, graph, heights, width, height, getViewport, setViewport])
+  }, [graphStore, pendingReveal, graph, heights, width, height, getViewport, setViewport])
 
   // 参照元の選択は Esc で取り消す。
   const merging = useGraphStore((state) => state.merge !== null)
@@ -118,11 +122,11 @@ export function GraphCanvas(): React.JSX.Element {
     const cancel = (event: KeyboardEvent): void => {
       if (event.key !== 'Escape') return
       event.preventDefault()
-      useGraphStore.getState().cancelMerge()
+      graphStore.getState().cancelMerge()
     }
     window.addEventListener('keydown', cancel)
     return () => window.removeEventListener('keydown', cancel)
-  }, [merging])
+  }, [merging, graphStore])
 
   return (
     <ReactFlow

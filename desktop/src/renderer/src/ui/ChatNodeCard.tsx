@@ -1,7 +1,7 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
 import { CARD_WIDTH } from '../domain/layout'
 import type { GraphNode } from '../domain/node'
-import { useGraphStore } from '../store/graphStore'
+import { useGraphStore } from '../persistence'
 import { Answer } from './Answer'
 import { DraftEditor } from './DraftEditor'
 import { FollowUp } from './FollowUp'

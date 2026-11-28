@@ -1,8 +1,6 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
-import { api } from '../api'
 import type { GenerationContext, GraphaitApi } from '../api/types'
 import { conversationPath, generationContext } from '../domain/conversation'
-import toolLoan from '../domain/fixtures/tool-loan.json'
 import { appendBranch } from '../domain/graph'
 import { CARD_WIDTH, COLUMN_GAP, ROW_GAP, type Position } from '../domain/layout'
 import { restoreCheckpoints, type GraphNode, type NodeId } from '../domain/node'
@@ -22,8 +20,6 @@ export interface GraphState {
   enlarged: NodeId | null
   // 入力中の次の指示。ノードごとに持ち、送信か合流の確定で空にする。
   followUps: Record<NodeId, string>
-  // 下書きの指示を入力中の文字。送信で確定して空にする。
-  draftTexts: Record<NodeId, string>
   // 回答を生成中のノード。保存しない。
   pending: NodeId[]
   // 生成に失敗したノードの、利用者に見せる message。次に生成を始めるときに消す。
@@ -99,7 +95,6 @@ export function createGraphStore(
     traced: null,
     enlarged: null,
     followUps: {},
-    draftTexts: {},
     pending: [],
     errors: {},
     merge: null,
@@ -155,7 +150,13 @@ export function createGraphStore(
     setFollowUp: (id, text) => set((state) => ({ followUps: { ...state.followUps, [id]: text } })),
 
     setDraftText: (id, text) =>
-      set((state) => ({ draftTexts: { ...state.draftTexts, [id]: text } })),
+      set((state) => ({
+        nodes: state.nodes.map((node) =>
+          node.id === id && !node.output && !state.pending.includes(id)
+            ? { ...node, instruction: text }
+            : node
+        )
+      })),
 
     generate: async (id) => {
       const { nodes, pending } = get()
@@ -194,16 +195,15 @@ export function createGraphStore(
     },
 
     submitDraft: (id) => {
-      const { nodes, draftTexts, pending } = get()
+      const { nodes, pending } = get()
       const node = nodes.find((candidate) => candidate.id === id)
       if (!node || node.output || pending.includes(id)) return
-      const instruction = (draftTexts[id] ?? node.instruction).trim()
+      const instruction = node.instruction.trim()
       if (!instruction) return
       set((state) => ({
         nodes: state.nodes.map((candidate) =>
           candidate.id === id ? { ...candidate, instruction } : candidate
-        ),
-        draftTexts: without(state.draftTexts, id)
+        )
       }))
       void get().generate(id)
     },
@@ -279,5 +279,3 @@ export function createGraphStore(
     clearReveal: () => set({ pendingReveal: null })
   }))
 }
-
-export const useGraphStore = createGraphStore(toolLoan as GraphNode[], api)

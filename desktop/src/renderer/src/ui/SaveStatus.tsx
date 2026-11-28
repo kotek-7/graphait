@@ -1,10 +1,11 @@
 import { useSyncExternalStore } from 'react'
 import { Panel } from '@xyflow/react'
-import { writeQueue } from '../persistence'
+import { useSpace } from '../persistence'
 import { Icon } from './Icon'
 
 // 保存に失敗して自動の再試行も尽きたときだけ、隅に出る。押すと再試行する。操作は止めない。
 export function SaveStatus(): React.JSX.Element | null {
+  const { queue: writeQueue } = useSpace()
   const status = useSyncExternalStore(writeQueue.subscribe, writeQueue.status)
   if (status !== 'error') return null
 

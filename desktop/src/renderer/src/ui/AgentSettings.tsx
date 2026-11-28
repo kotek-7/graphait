@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import type { AgentName, AgentPreference } from '../../../preload/settings'
+import { useSpace } from '../persistence'
 import { Icon } from './Icon'
 import { fieldClass, ghostButtonClass } from './styles'
 
 const names = { codex: 'Codex', claude: 'Claude Code' }
 
 export function AgentSettings(): React.JSX.Element {
+  const { id } = useSpace()
   const [settings, setSettings] = useState<AgentPreference>()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -13,7 +15,7 @@ export function AgentSettings(): React.JSX.Element {
   async function read(): Promise<void> {
     setError('')
     try {
-      setSettings(await window.settings.get())
+      setSettings(await window.settings.get(id))
     } catch {
       setError('設定を読み込めませんでした。')
     }
@@ -23,7 +25,7 @@ export function AgentSettings(): React.JSX.Element {
     setSaving(true)
     setError('')
     try {
-      setSettings(await window.settings.set(agent))
+      setSettings(await window.settings.set(id, agent))
     } catch {
       setError('設定を保存できませんでした。')
     } finally {
@@ -67,13 +69,13 @@ export function AgentSettings(): React.JSX.Element {
         </label>
         {settings?.forced ? (
           <p className="mt-2 text-xs text-ink-muted">
-            起動時に指定した {names[settings.active]} を使用中です。
+            この Space では {names[settings.active]} を使用しています。
           </p>
         ) : (
           settings &&
           settings.active !== settings.preferred && (
             <p role="status" className="mt-2 text-xs text-ink-muted">
-              この Space は {names[settings.active]} のままです。次回の起動から{' '}
+              この Space は {names[settings.active]} のままです。未生成の Space では{' '}
               {names[settings.preferred]} を使います。
             </p>
           )
