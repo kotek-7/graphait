@@ -55,7 +55,7 @@ make dev
 
 - [会話履歴と設計文書](docs/conversation.md)
 - [会話グラフの UI 設計と Blender の操作体系](docs/interface.md)
-- [チケット整理](docs/tickets.md)
+- [チケット](docs/tickets/README.md)
 
 ## CI とリリース
 
