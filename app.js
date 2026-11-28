@@ -11,15 +11,21 @@ if(new URLSearchParams(location.search).get('history')==='1') {
     document.title=historyGraph.title+' · Graphait';
   }
 }
-const key = historyGraph?'graphait.history.'+historyGraph.id:'graphait.design.v1';
+const previousKey = historyGraph?'graphait.history.'+historyGraph.id:'graphait.design.v1';
 const samples = [
   {id:1,x:0,y:96,parents:[],instruction:'読書会のテーマを決める方法を考えたい。',output:'**本に添えた問いからテーマを選びます。**\n\n1. 参加者が読みたい本を一冊ずつ持ち寄る。\n2. それぞれが「この本を読んで話したい問い」を一つ書く。\n3. 集まった問いから、次回に話すテーマを決める。'},
   {id:2,x:388,y:0,parents:[1],instruction:'初参加の人も提案しやすくするには？',output:'本のタイトルと「誰かに聞いてみたいこと」の二項目に絞る。提案は匿名でも受け付け、当日は進行役が読み上げる。'},
   {id:3,x:388,y:325,parents:[1],instruction:'投票を使わない方法も考えたい。',output:''}
 ];
+const key=previousKey+'.vertical';
+let needsLayout=false;
 let nodes;
 try { nodes = JSON.parse(localStorage.getItem(key)); } catch {}
-if (!Array.isArray(nodes) || !nodes.length) nodes = historyGraph?.nodes??samples;
+if (!Array.isArray(nodes) || !nodes.length) {
+  try { nodes=JSON.parse(localStorage.getItem(previousKey)); } catch {}
+  if(!Array.isArray(nodes)||!nodes.length) nodes=historyGraph?.nodes??samples;
+  needsLayout=true;
+}
 const byId = id => nodes.find(node => node.id === id);
 const save = () => localStorage.setItem(key, JSON.stringify(nodes));
 const preview=element('div','draft-preview');
@@ -75,28 +81,34 @@ function updateTrace() {
     wire.classList.toggle('incoming',traced!=null && wire.dataset.target===String(traced.id));
   }
 }
+const heights=new Map();
+function bottom(n) {return n.y+(heights.get(n.id)??0);}
+const sizeObserver=new ResizeObserver(entries=>{
+  for(const {target} of entries) if(cards.contains(target)) heights.set(Number(target.id.slice(1)),target.offsetHeight);
+  draw();
+});
 function draw() {
   wires.replaceChildren();
   function curve(x,y,endX,endY,target='') {
-    const reach=Math.max(50,Math.abs(endX-x)*.47);
+    const reach=Math.max(50,Math.abs(endY-y)*.47);
     const p=document.createElementNS('http://www.w3.org/2000/svg','path');
-    p.setAttribute('d', 'M '+x+' '+y+' C '+(x+reach)+' '+y+' '+(endX-reach)+' '+endY+' '+endX+' '+endY);
+    p.setAttribute('d', 'M '+x+' '+y+' C '+x+' '+(y+reach)+' '+endX+' '+(endY-reach)+' '+endX+' '+endY);
     p.dataset.target=target;
     wires.append(p);
     return p;
   }
   for(const n of nodes) for(const id of n.parents) {
     const parent=byId(id);
-    const line=curve(parent.x+300,parent.y+44,n.x,n.y+44,n.id);
+    const line=curve(parent.x+150,bottom(parent),n.x+150,n.y,n.id);
     if(!n.output && !pending.has(n.id)) addDisconnect(line,n,id);
   }
   if(gesture?.kind==='wire'&&gesture.dragged) {
     const n=gesture.node;
     if(gesture.proposal?.position) {
       const {parents,position}=gesture.proposal;
-      for(const parent of parents) curve(parent.x+300,parent.y+44,position.x,position.y+44).classList.add('proposed');
-    } else if(gesture.reverse) curve(gesture.end.x,gesture.end.y,n.x,n.y+44);
-    else curve(n.x+300,n.y+44,gesture.end.x,gesture.end.y);
+      for(const parent of parents) curve(parent.x+150,bottom(parent),position.x+150,position.y).classList.add('proposed');
+    } else if(gesture.reverse) curve(gesture.end.x,gesture.end.y,n.x+150,n.y);
+    else curve(n.x+150,bottom(n),gesture.end.x,gesture.end.y);
   }
   updateTrace();
 }
@@ -343,8 +355,11 @@ function render(n) {
   const old=document.getElementById(card.id);
   if(old) {
     old.querySelectorAll('.reading-preview>.copy').forEach(el=>previewSizes.unobserve(el));
+    sizeObserver.unobserve(old);
     old.replaceWith(card);
   } else cards.append(card);
+  if(cards.contains(card)) heights.set(n.id,card.offsetHeight);
+  sizeObserver.observe(card);
   paintSelection();
 }
 function add(x,y,parents=[],instruction='') {
@@ -354,11 +369,10 @@ function add(x,y,parents=[],instruction='') {
   return n;
 }
 function branchPosition(n,otherParent) {
-  const x=Math.max(n.x,otherParent?.x??n.x)+388;
-  let y=otherParent?(n.y+otherParent.y)/2:n.y;
-  for(const other of nodes.filter(o=>Math.abs(o.x-x)<310).sort((a,b)=>a.y-b.y)) {
-    if(y+230>other.y) y=Math.max(y,other.y+document.getElementById('n'+other.id).offsetHeight+35);
-  }
+  const y=Math.max(bottom(n),otherParent?bottom(otherParent):bottom(n))+80;
+  let x=otherParent?(n.x+otherParent.x)/2:n.x;
+  const row=nodes.filter(o=>bottom(o)+24>y && o.y<y+250).sort((a,b)=>a.x-b.x);
+  for(const other of row) if(x+324>other.x && x<other.x+324) x=other.x+344;
   return {x,y};
 }
 function branch(n,otherParent,instruction='') {
@@ -431,7 +445,7 @@ function wireProposal(g,e) {
   if(canMerge(node,g.node)) return {parents:[g.node,node],position:branchPosition(g.node,node),hover:node};
   if(node) return null;
   const {x,y}=point(e);
-  return {parents:[g.node],position:{x,y:y-44}};
+  return {parents:[g.node],position:{x:x-150,y}};
 }
 field.onpointermove=e=>{
   if(!gesture || gesture.id!==e.pointerId) return;
@@ -446,7 +460,7 @@ field.onpointermove=e=>{
     if(proposal?.hover) document.getElementById('n'+proposal.hover.id).classList.add('hovered');
     if(proposal?.draft) {
       const end=proposal.hover;
-      g.end={x:end.x+(g.reverse?300:0),y:end.y+44};
+      g.end={x:end.x+150,y:g.reverse?bottom(end):end.y};
     }
     preview.hidden=!proposal?.position;
     if(proposal?.position) {
@@ -524,7 +538,28 @@ $('#add').onclick=()=>add((field.clientWidth/2-dx)/zoom-150,(field.clientHeight/
 labelIcon($('#guide-button'),'help','操作ガイド');
 labelIcon($('#fit'),'fit','全体表示');
 labelIcon($('#add'),'plus','新規ノード');
-nodes.forEach(render);draw();
+nodes.forEach(render);
+if(needsLayout) {
+  const depth=new Map();
+  function level(n) {
+    if(!depth.has(n.id)) depth.set(n.id,n.parents.length?1+Math.max(...n.parents.map(id=>level(byId(id)))):0);
+    return depth.get(n.id);
+  }
+  const rows=[];
+  for(const n of nodes) (rows[level(n)]??=[]).push(n);
+  let y=0;
+  for(const row of rows) {
+    row.sort((a,b)=>a.y-b.y);
+    row.forEach((n,i)=>{
+      n.x=(i-(row.length-1)/2)*344;n.y=y;
+      const card=document.getElementById('n'+n.id);
+      card.style.left=n.x+'px';card.style.top=y+'px';
+    });
+    y+=Math.max(...row.map(n=>heights.get(n.id)))+80;
+  }
+  save();
+}
+draw();
 if(historyGraph) {
   dx=24;dy=24;view();reveal(nodes[0]);
 } else fit();
