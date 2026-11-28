@@ -14,6 +14,10 @@ class Handler(BaseHTTPRequestHandler):
         files = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
         for asset in ("answer.js", "vendor/markdown-it-15.0.3/markdown-it.mjs"):
             files["/" + asset] = (asset, "text/javascript")
+        if self.path == "/?history=1":
+            self.path = "/"
+        if self.path == "/history.json" and (ROOT / ".local/history.json").is_file():
+            files[self.path] = (".local/history.json", "application/json")
         if self.path not in files:
             return self.send_error(404)
         name, mime = files[self.path]

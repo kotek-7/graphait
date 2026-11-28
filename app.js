@@ -2,7 +2,16 @@ import {renderAnswer} from './answer.js';
 
 const $ = selector => document.querySelector(selector);
 const field = $('#field'), world = $('#world'), cards = $('#cards'), wires = $('#wires');
-const key = 'graphait.design.v1';
+let historyGraph;
+if(new URLSearchParams(location.search).get('history')==='1') {
+  const response=await fetch('/history.json',{cache:'no-store'});
+  if(response.ok) {
+    historyGraph=await response.json();
+    document.querySelector('header span:last-of-type').textContent=historyGraph.title;
+    document.title=historyGraph.title+' · Graphait';
+  }
+}
+const key = historyGraph?'graphait.history.'+historyGraph.id:'graphait.design.v1';
 const samples = [
   {id:1,x:0,y:96,parents:[],instruction:'読書会のテーマを決める方法を考えたい。',output:'**本に添えた問いからテーマを選びます。**\n\n1. 参加者が読みたい本を一冊ずつ持ち寄る。\n2. それぞれが「この本を読んで話したい問い」を一つ書く。\n3. 集まった問いから、次回に話すテーマを決める。'},
   {id:2,x:388,y:0,parents:[1],instruction:'初参加の人も提案しやすくするには？',output:'本のタイトルと「誰かに聞いてみたいこと」の二項目に絞る。提案は匿名でも受け付け、当日は進行役が読み上げる。'},
@@ -10,7 +19,7 @@ const samples = [
 ];
 let nodes;
 try { nodes = JSON.parse(localStorage.getItem(key)); } catch {}
-if (!Array.isArray(nodes) || !nodes.length) nodes = samples;
+if (!Array.isArray(nodes) || !nodes.length) nodes = historyGraph?.nodes??samples;
 const byId = id => nodes.find(node => node.id === id);
 const save = () => localStorage.setItem(key, JSON.stringify(nodes));
 const preview=element('div','draft-preview');
@@ -474,4 +483,7 @@ $('#add').onclick=()=>add((field.clientWidth/2-dx)/zoom-150,(field.clientHeight/
 labelIcon($('#guide-button'),'help','操作ガイド');
 labelIcon($('#fit'),'fit','全体表示');
 labelIcon($('#add'),'plus','新規ノード');
-nodes.forEach(render);draw();fit();
+nodes.forEach(render);draw();
+if(historyGraph) {
+  dx=24;dy=24;view();reveal(nodes[0]);
+} else fit();
