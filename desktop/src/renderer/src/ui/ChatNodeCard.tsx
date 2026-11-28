@@ -6,13 +6,18 @@ import { Answer } from './Answer'
 import { DraftEditor } from './DraftEditor'
 import { FollowUp } from './FollowUp'
 import { Icon } from './Icon'
+import { ReadingPreview } from './ReadingPreview'
+import { ghostButtonClass } from './styles'
 
 export type ChatFlowNode = Node<{ chat: GraphNode }, 'chat'>
 
 type MergeRole = 'none' | 'origin' | 'picked' | 'candidate'
 
-// 上が入力ソケット（参照元）、下が出力ソケット。回答本文を最も読みやすくし、指示は控えめに置く。
-// 回答のない下書きは破線で示し、出力ソケットを持たない。
+const socket = 'size-[15px]! border-2! border-socket-ring! bg-socket!'
+
+// 上が入力ソケット（参照元）、下が出力ソケット。見出しの帯は、掴んで動かす持ち手を兼ねる。
+// 回答本文を最も読みやすくし、指示は小さく灰色にして区切り線の上に置く。長い文章は切って、
+// 「…」から全文を開く。回答のない下書きは見出しの帯を橙にし、出力ソケットを持たない。
 // 参照元を選んでいる間は、カードの中身を操作できなくし、回答済みのカードを丸ごと選択ボタンにする。
 export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React.JSX.Element {
   const { chat } = data
@@ -22,57 +27,98 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
     if (state.merge.origin === chat.id) return 'origin'
     return state.merge.sources.includes(chat.id) ? 'picked' : 'candidate'
   })
-  const toggleMergeSource = useGraphStore((state) => state.toggleMergeSource)
+  // ポインターが乗っているノードから見て、参照元にあたるか。
+  const isSource = useGraphStore(
+    (state) =>
+      state.traced !== null &&
+      (state.nodes.find((node) => node.id === state.traced)?.parents.includes(chat.id) ?? false)
+  )
   const busy = useGraphStore((state) => state.pending.includes(chat.id))
   const error = useGraphStore((state) => state.errors[chat.id])
+  const toggleMergeSource = useGraphStore((state) => state.toggleMergeSource)
+  const trace = useGraphStore((state) => state.trace)
+  const enlarge = useGraphStore((state) => state.enlarge)
   const picking = role !== 'none'
 
-  const border =
+  const outline =
     role === 'origin'
-      ? 'border-amber-500 ring-2 ring-amber-500/40'
+      ? 'outline-2 outline-select-active'
       : role === 'picked'
-        ? 'border-blue-500 ring-2 ring-blue-500/40'
+        ? 'outline-2 outline-pick'
         : selected
-          ? 'border-blue-500 ring-2 ring-blue-500/40'
-          : draft
-            ? 'border-dashed border-amber-500/70'
-            : 'border-zinc-300 dark:border-zinc-700'
+          ? 'outline-1 outline-select'
+          : ''
 
   return (
     <article
       style={{ width: CARD_WIDTH }}
-      className={`relative rounded-lg border bg-white shadow-sm dark:bg-zinc-900 ${border} ${
-        picking && draft ? 'opacity-50' : ''
-      }`}
+      className={`relative rounded-[7px] border bg-card shadow-[0_4px_12px_#0004] ${
+        isSource ? 'border-source' : 'border-card-line'
+      } ${outline} ${picking && draft ? 'opacity-50' : ''}`}
+      onPointerEnter={() => trace(chat.id)}
+      onPointerLeave={() => trace(null)}
+      onFocus={() => trace(chat.id)}
+      onBlur={() => trace(null)}
     >
       {chat.parents.length > 0 && (
-        <Handle type="target" position={Position.Top} isConnectable={false} />
+        <Handle type="target" position={Position.Top} isConnectable={false} className={socket} />
       )}
-      <div inert={picking} className="flex flex-col gap-3 p-4">
+      <div inert={picking}>
         <header
-          className={`flex items-center gap-1.5 text-xs font-medium tabular-nums ${
-            draft ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-500 dark:text-zinc-400'
+          className={`flex cursor-grab items-center gap-2 rounded-t-[6px] px-2.5 py-1.5 ${
+            draft ? 'bg-bar-draft' : 'bg-bar'
           }`}
         >
-          {busy && (
-            <Icon name="wait" className="size-3.5 animate-spin motion-reduce:animate-none" />
+          <Icon
+            name={busy ? 'wait' : 'prompt'}
+            className={`size-3.5 text-[#d2dce4] ${busy ? 'animate-spin motion-reduce:animate-none' : ''}`}
+          />
+          <small className="font-mono text-[11px] tracking-[0.08em] text-[#dedfe0] tabular-nums">
+            #{String(chat.id).padStart(2, '0')}
+          </small>
+          {!draft && (
+            <button
+              type="button"
+              title="ノードを拡大"
+              aria-label="ノードを拡大"
+              aria-haspopup="dialog"
+              className={`nodrag ml-auto ${ghostButtonClass}`}
+              onClick={() => enlarge(chat.id)}
+            >
+              <Icon name="expand" />
+            </button>
           )}
-          #{String(chat.id).padStart(2, '0')}
         </header>
-        {draft ? (
-          <DraftEditor node={chat} busy={busy} />
-        ) : (
-          <p className="nodrag cursor-text text-sm leading-relaxed font-medium whitespace-pre-wrap text-zinc-600 select-text dark:text-zinc-300">
-            {chat.instruction}
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">
-            {error}
-          </p>
-        )}
-        {!draft && <Answer source={chat.output} label="AI の回答" />}
-        <FollowUp node={chat} />
+        <div className="flex flex-col gap-3 p-[13px]">
+          {draft ? (
+            <DraftEditor node={chat} busy={busy} />
+          ) : (
+            <>
+              <ReadingPreview
+                maxHeight={250}
+                label="指示の続きを読む"
+                onExpand={() => enlarge(chat.id)}
+              >
+                <p className="nodrag cursor-text border-b border-divider pb-2.5 text-[0.87em] leading-[1.55] font-medium whitespace-pre-wrap text-ink-question select-text">
+                  {chat.instruction}
+                </p>
+              </ReadingPreview>
+              <ReadingPreview
+                maxHeight={320}
+                label="回答の続きを読む"
+                onExpand={() => enlarge(chat.id)}
+              >
+                <Answer source={chat.output} label="AI の回答" />
+              </ReadingPreview>
+            </>
+          )}
+          {error && (
+            <p role="alert" className="text-error">
+              {error}
+            </p>
+          )}
+          <FollowUp node={chat} />
+        </div>
       </div>
       {(role === 'candidate' || role === 'picked') && !draft && (
         <button
@@ -80,24 +126,31 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           aria-pressed={role === 'picked'}
           aria-label={`ノード ${chat.id} を参照元に選ぶ`}
           title="参照元に選ぶ"
-          className="nodrag absolute inset-0 cursor-pointer rounded-lg hover:bg-blue-500/5"
+          className="nodrag absolute inset-0 cursor-pointer rounded-[7px] hover:bg-pick/10"
           onClick={(event) => {
             event.stopPropagation()
             toggleMergeSource(chat.id)
           }}
         >
           <span
-            className={`absolute top-3 right-3 grid size-6 place-items-center rounded-full border ${
+            className={`absolute top-2.5 right-3 grid size-6 place-items-center rounded-full border ${
               role === 'picked'
-                ? 'border-blue-500 bg-blue-500 text-white'
-                : 'border-zinc-400 bg-white text-transparent dark:bg-zinc-900'
+                ? 'border-pick bg-pick text-[#211a14]'
+                : 'border-[#8a8d94] bg-card text-transparent'
             }`}
           >
             <Icon name="check" className="size-3.5" />
           </span>
         </button>
       )}
-      {!draft && <Handle type="source" position={Position.Bottom} isConnectable={false} />}
+      {!draft && (
+        <Handle
+          type="source"
+          position={Position.Bottom}
+          isConnectable={false}
+          className={`${socket} ${isSource ? 'bg-[#eacffb]!' : ''}`}
+        />
+      )}
     </article>
   )
 }

@@ -3,7 +3,6 @@ import {
   Background,
   BackgroundVariant,
   ReactFlow,
-  ReactFlowProvider,
   useNodesInitialized,
   useReactFlow,
   useViewportStore,
@@ -41,17 +40,19 @@ function toFlowNodes(
 }
 
 // 線は保存せず、各ノードの parents から引く。
-function toEdges(graph: GraphNode[]): Edge[] {
+// ポインターが乗ったノードへ入る線は、明るく太くして参照元をたどりやすくする。
+function toEdges(graph: GraphNode[], traced: NodeId | null): Edge[] {
   return graph.flatMap((chat) =>
     chat.parents.map((parent) => ({
       id: `${parent}-${chat.id}`,
       source: String(parent),
-      target: String(chat.id)
+      target: String(chat.id),
+      ...(traced === chat.id ? { style: { stroke: '#e2bdf6', strokeWidth: 4 } } : {})
     }))
   )
 }
 
-function Canvas(): React.JSX.Element {
+export function GraphCanvas(): React.JSX.Element {
   const graph = useGraphStore((state) => state.nodes)
   const heights = useGraphStore((state) => state.heights)
   const selection = useGraphStore((state) => state.selection)
@@ -60,7 +61,8 @@ function Canvas(): React.JSX.Element {
     () => toFlowNodes(graph, heights, selection),
     [graph, heights, selection]
   )
-  const edges = useMemo(() => toEdges(graph), [graph])
+  const traced = useGraphStore((state) => state.traced)
+  const edges = useMemo(() => toEdges(graph, traced), [graph, traced])
   const initialized = useNodesInitialized()
   const { fitView, getViewport, setViewport } = useReactFlow()
   const width = useViewportStore((state) => state.width)
@@ -136,17 +138,9 @@ function Canvas(): React.JSX.Element {
       panOnScroll
       selectionOnDrag
     >
-      <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
+      <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} color="#494b50" />
       <MergeBar />
       <SaveStatus />
     </ReactFlow>
-  )
-}
-
-export function GraphCanvas(): React.JSX.Element {
-  return (
-    <ReactFlowProvider>
-      <Canvas />
-    </ReactFlowProvider>
   )
 }

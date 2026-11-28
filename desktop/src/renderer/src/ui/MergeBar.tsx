@@ -14,9 +14,9 @@ export function MergeBar(): React.JSX.Element | null {
       <div
         role="toolbar"
         aria-label="参照元の選択"
-        className="flex items-center gap-3 rounded-full border border-zinc-300 bg-white px-4 py-2 text-sm shadow-md dark:border-zinc-600 dark:bg-zinc-800"
+        className="flex items-center gap-3 rounded-full border border-field-line bg-chrome px-4 py-2 shadow-[0_4px_12px_#0006]"
       >
-        <span className="flex items-center gap-1.5 text-zinc-600 tabular-nums dark:text-zinc-300">
+        <span className="flex items-center gap-1.5 text-[#c1abcd] tabular-nums">
           <Icon name="links" />
           {count}
         </span>
@@ -25,7 +25,7 @@ export function MergeBar(): React.JSX.Element | null {
           title="選んだ回答を引き継ぐ"
           aria-label="選んだ回答を引き継ぐ"
           autoFocus
-          className="grid size-8 place-items-center rounded-full bg-amber-500 text-zinc-900 hover:bg-amber-400"
+          className="grid size-8 place-items-center rounded-full bg-accent text-[#211a14] hover:bg-accent-hover"
           onClick={confirmMerge}
         >
           <Icon name="check" />
@@ -34,7 +34,7 @@ export function MergeBar(): React.JSX.Element | null {
           type="button"
           title="選択を取り消す"
           aria-label="選択を取り消す"
-          className="grid size-8 place-items-center rounded-full text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-700 dark:hover:text-zinc-100"
+          className="grid size-8 place-items-center rounded-full text-ink-muted hover:bg-white/10 hover:text-ink"
           onClick={cancelMerge}
         >
           <Icon name="cancel" />

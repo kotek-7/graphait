@@ -16,6 +16,10 @@ export interface GraphState {
   pendingReveal: NodeId | null
   // 初期配置が要るか。保存済みのグラフを読み込んだときは不要。
   needsLayout: boolean
+  // ポインターが乗っているノード。その参照元と、参照元から来る線を強調する。保存しない。
+  traced: NodeId | null
+  // 拡大して読んでいるノード。
+  enlarged: NodeId | null
   // 入力中の次の指示。ノードごとに持ち、送信か合流の確定で空にする。
   followUps: Record<NodeId, string>
   // 下書きの指示を入力中の文字。送信で確定して空にする。
@@ -26,6 +30,8 @@ export interface GraphState {
   errors: Record<NodeId, string>
   // 合流の参照元を選んでいる間の状態。origin は選択ボタンを押した回答で、常に先頭に入る。
   merge: { origin: NodeId; sources: NodeId[] } | null
+  trace: (id: NodeId | null) => void
+  enlarge: (id: NodeId | null) => void
   setFollowUp: (id: NodeId, text: string) => void
   setDraftText: (id: NodeId, text: string) => void
   // 下書きの回答を生成する。回答済み・生成中のノードには何もしない。
@@ -79,11 +85,21 @@ export function createGraphStore(
     selection: [],
     pendingReveal: null,
     needsLayout: true,
+    traced: null,
+    enlarged: null,
     followUps: {},
     draftTexts: {},
     pending: [],
     errors: {},
     merge: null,
+
+    trace: (id) => {
+      if (get().traced !== id) set({ traced: id })
+    },
+
+    enlarge: (id) => {
+      if (get().enlarged !== id) set({ enlarged: id })
+    },
 
     setFollowUp: (id, text) => set((state) => ({ followUps: { ...state.followUps, [id]: text } })),
 

@@ -1,0 +1,66 @@
+import { useEffect, useRef } from 'react'
+import { useViewport } from '@xyflow/react'
+import { useGraphStore } from '../store/graphStore'
+import { Answer } from './Answer'
+import { FollowUp } from './FollowUp'
+import { Icon } from './Icon'
+import { ghostButtonClass } from './styles'
+
+// ノードを拡大して全文を読む。文字の大きさは、開く直前のグラフ上と同じにする。
+export function EnlargedView(): React.JSX.Element {
+  const id = useGraphStore((state) => state.enlarged)
+  const node = useGraphStore((state) => state.nodes.find((candidate) => candidate.id === id))
+  const enlarge = useGraphStore((state) => state.enlarge)
+  const { zoom } = useViewport()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const open = node !== undefined
+
+  useEffect(() => {
+    const element = dialog.current
+    if (!element) return
+    if (open && !element.open) {
+      element.showModal()
+      element.scrollTop = 0
+    } else if (!open && element.open) {
+      element.close()
+    }
+  }, [open])
+
+  return (
+    <dialog
+      ref={dialog}
+      className="m-auto max-h-[80dvh] w-[min(860px,86vw)] overflow-auto rounded-lg border border-[#797d84] bg-card p-0 text-ink backdrop:bg-[#13141880]"
+      onClose={() => enlarge(null)}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) enlarge(null)
+      }}
+    >
+      {node && (
+        <div style={{ zoom }}>
+          <header className="sticky top-0 z-10 flex items-center gap-2 bg-bar px-2.5 py-1.5">
+            <Icon name="prompt" className="size-3.5 text-[#d2dce4]" />
+            <small className="font-mono text-[11px] tracking-[0.08em] text-[#dedfe0] tabular-nums">
+              #{String(node.id).padStart(2, '0')}
+            </small>
+            <button
+              type="button"
+              title="グラフに戻る"
+              aria-label="グラフに戻る"
+              className={`ml-auto ${ghostButtonClass}`}
+              onClick={() => enlarge(null)}
+            >
+              <Icon name="collapse" />
+            </button>
+          </header>
+          <div className="flex flex-col gap-3 p-[clamp(16px,3vw,36px)]">
+            <p className="border-b border-divider pb-2.5 text-[0.87em] leading-[1.55] font-medium whitespace-pre-wrap text-ink-question">
+              {node.instruction}
+            </p>
+            <Answer source={node.output} label="AI の回答" />
+            <FollowUp node={node} onSent={() => enlarge(null)} />
+          </div>
+        </div>
+      )}
+    </dialog>
+  )
+}
