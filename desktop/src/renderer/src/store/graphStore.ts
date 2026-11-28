@@ -11,6 +11,15 @@ export interface GraphState {
   selection: NodeId[]
   // 新しく足したノードを見える位置へ寄せる要求。測定が済んだら画面側が消す。
   pendingReveal: NodeId | null
+  // 入力中の次の指示。ノードごとに持ち、送信か合流の確定で空にする。
+  followUps: Record<NodeId, string>
+  // 合流の参照元を選んでいる間の状態。origin は選択ボタンを押した回答で、常に先頭に入る。
+  merge: { origin: NodeId; sources: NodeId[] } | null
+  setFollowUp: (id: NodeId, text: string) => void
+  startMerge: (origin: NodeId) => void
+  toggleMergeSource: (id: NodeId) => void
+  cancelMerge: () => void
+  confirmMerge: () => NodeId
   setHeight: (id: NodeId, height: number) => void
   moveNode: (id: NodeId, position: Position) => void
   applyLayout: (positions: Map<NodeId, Position>) => void
@@ -19,12 +28,50 @@ export interface GraphState {
   clearReveal: () => void
 }
 
+// 参照元にできるのは回答済みのノードだけ。
+function requireAnswered(nodes: GraphNode[], id: NodeId): void {
+  if (!nodes.find((node) => node.id === id)?.output) {
+    throw new Error('参照先の回答が見つかりません。')
+  }
+}
+
 export function createGraphStore(initial: GraphNode[]): UseBoundStore<StoreApi<GraphState>> {
   return create<GraphState>()((set, get) => ({
     nodes: initial,
     heights: {},
     selection: [],
     pendingReveal: null,
+    followUps: {},
+    merge: null,
+
+    setFollowUp: (id, text) => set((state) => ({ followUps: { ...state.followUps, [id]: text } })),
+
+    startMerge: (origin) => {
+      requireAnswered(get().nodes, origin)
+      set({ merge: { origin, sources: [origin] } })
+    },
+
+    toggleMergeSource: (id) => {
+      const { merge, nodes } = get()
+      if (!merge || id === merge.origin) return
+      if (merge.sources.includes(id)) {
+        set({ merge: { ...merge, sources: merge.sources.filter((source) => source !== id) } })
+        return
+      }
+      requireAnswered(nodes, id)
+      set({ merge: { ...merge, sources: [...merge.sources, id] } })
+    },
+
+    cancelMerge: () => set({ merge: null }),
+
+    // 選んだ回答を選んだ順に親にして、子を足す。指示が空なら、指示のない下書きになる。
+    confirmMerge: () => {
+      const { merge, followUps } = get()
+      if (!merge) throw new Error('参照元を選んでいません。')
+      const created = get().branch(merge.sources, (followUps[merge.origin] ?? '').trim())
+      set((state) => ({ merge: null, followUps: { ...state.followUps, [merge.origin]: '' } }))
+      return created
+    },
 
     setHeight: (id, height) => {
       if (get().heights[id] === height) return

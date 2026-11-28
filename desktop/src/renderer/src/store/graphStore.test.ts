@@ -75,3 +75,87 @@ describe('graphStore', () => {
     expect(store.getState().pendingReveal).toBeNull()
   })
 })
+
+describe('graphStore の合流', () => {
+  it('startMerge は選択ボタンを押した回答を先頭の参照元にする', () => {
+    const store = createGraphStore(demo())
+    store.getState().startMerge(2)
+    expect(store.getState().merge).toEqual({ origin: 2, sources: [2] })
+  })
+
+  it('toggleMergeSource は選んだ順に追加し、もう一度押すと外す', () => {
+    const store = createGraphStore(demo())
+    store.getState().startMerge(2)
+    store.getState().toggleMergeSource(4)
+    store.getState().toggleMergeSource(3)
+    expect(store.getState().merge?.sources).toEqual([2, 4, 3])
+    store.getState().toggleMergeSource(4)
+    expect(store.getState().merge?.sources).toEqual([2, 3])
+  })
+
+  it('起点の回答は参照元から外せない', () => {
+    const store = createGraphStore(demo())
+    store.getState().startMerge(2)
+    store.getState().toggleMergeSource(2)
+    expect(store.getState().merge?.sources).toEqual([2])
+  })
+
+  it('下書きは参照元に選べない', () => {
+    const store = createGraphStore(demo())
+    const draft = store.getState().branch([4], 'a')
+    store.getState().startMerge(1)
+    expect(() => store.getState().toggleMergeSource(draft)).toThrow()
+    expect(() => store.getState().startMerge(draft)).toThrow()
+  })
+
+  it('選んでいない間の toggleMergeSource は何もしない', () => {
+    const store = createGraphStore(demo())
+    store.getState().toggleMergeSource(3)
+    expect(store.getState().merge).toBeNull()
+  })
+
+  it('confirmMerge は選んだ順を親にして、入力中の指示で子を足す', () => {
+    const store = createGraphStore(demo())
+    store.getState().setFollowUp(2, '  二つを合わせて  ')
+    store.getState().startMerge(2)
+    store.getState().toggleMergeSource(3)
+    const id = store.getState().confirmMerge()
+    const { nodes, merge, followUps, pendingReveal } = store.getState()
+    expect(nodes.find((n) => n.id === id)).toMatchObject({
+      parents: [2, 3],
+      instruction: '二つを合わせて',
+      output: ''
+    })
+    expect(merge).toBeNull()
+    expect(followUps[2]).toBe('')
+    expect(pendingReveal).toBe(id)
+  })
+
+  it('指示が空なら、指示のない下書きができる', () => {
+    const store = createGraphStore(demo())
+    store.getState().startMerge(2)
+    store.getState().toggleMergeSource(3)
+    const id = store.getState().confirmMerge()
+    expect(store.getState().nodes.find((n) => n.id === id)).toMatchObject({
+      parents: [2, 3],
+      instruction: '',
+      output: ''
+    })
+  })
+
+  it('cancelMerge は選択を捨てて、入力中の指示は残す', () => {
+    const store = createGraphStore(demo())
+    store.getState().setFollowUp(2, '途中の指示')
+    store.getState().startMerge(2)
+    store.getState().toggleMergeSource(3)
+    store.getState().cancelMerge()
+    expect(store.getState().merge).toBeNull()
+    expect(store.getState().followUps[2]).toBe('途中の指示')
+    expect(store.getState().nodes).toHaveLength(4)
+  })
+
+  it('選んでいない間の confirmMerge はエラーにする', () => {
+    const store = createGraphStore(demo())
+    expect(() => store.getState().confirmMerge()).toThrow('参照元を選んでいません。')
+  })
+})
