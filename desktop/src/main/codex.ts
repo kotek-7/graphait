@@ -1,86 +1,157 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
-import { homedir, tmpdir } from 'node:os'
-import { delimiter, join } from 'node:path'
-import { execa, ExecaError } from 'execa'
-import type { GenerateInput, ArtifactInput } from '../renderer/src/api/types'
+import { AppServer } from './appServer'
+import type {
+  ArtifactInput,
+  GenerateInput,
+  GenerateOutput,
+  GenerationContext
+} from '../renderer/src/api/types'
 
-const answerGuide =
-  'あなたは設計相談の相手です。ツールを使わず、日本語で簡潔に回答してください。context は過去の指示と回答です。mention は今回明示的に選んだ回答の再掲です。'
-const documentGuide =
-  'context は親から子の順に並ぶ会話で、最後が対象ノードです。各枝の決定を反映し、後の修正を優先してください。目的・確定した仕様・未決事項を区別し、ツールを使わず設計文書の本文だけを Markdown で返してください。'
+const documentPrompt =
+  '対象ノードまでの会話に基づき、日本語の設計文書を作成してください。目的・確定した仕様・未決事項を区別し、ツールを使わず本文のみを Markdown で返してください。'
+let server: AppServer | undefined
+const busy = new Set<string>()
+
+export function closeCodex(): void {
+  server?.close()
+}
+
+function message(
+  role: 'user' | 'assistant',
+  text: string
+): { type: 'message'; role: 'user' | 'assistant'; content: { type: string; text: string }[] } {
+  return {
+    type: 'message',
+    role,
+    content: [{ type: role === 'user' ? 'input_text' : 'output_text', text }]
+  }
+}
+
+// 別の枝で実行した操作は、その枝の記録として渡す。現在のスレッドで実行した
+// ツールの応答に見せかけると、対応する呼び出し ID が存在しない。
+const toolKinds = new Set([
+  'functionCallOutput',
+  'commandExecution',
+  'fileChange',
+  'mcpToolCall',
+  'dynamicToolCall',
+  'collabAgentToolCall',
+  'webSearch',
+  'imageView',
+  'imageGeneration'
+])
+
+async function contextItems(
+  client: AppServer,
+  context: GenerationContext[],
+  signal: AbortSignal
+): Promise<ReturnType<typeof message>[]> {
+  const items: ReturnType<typeof message>[] = []
+  for (const item of context) {
+    if ('mention' in item) {
+      items.push(message('user', '今回明示的に参照する過去の指示と回答：\n' + JSON.stringify(item)))
+      continue
+    }
+    items.push(message('user', item.instruction))
+    if (item.codex) {
+      let cursor: string | null = null
+      do {
+        const page: { data: { item: { type: string } }[]; nextCursor: string | null } =
+          await client.request('thread/items/list', { ...item.codex, cursor }, signal)
+        const tools = page.data
+          .map((entry) => entry.item)
+          .filter((entry) => toolKinds.has(entry.type))
+        if (tools.length)
+          items.push(message('user', '参照した枝のツール履歴：\n' + JSON.stringify(tools)))
+        cursor = page.nextCursor
+      } while (cursor)
+    }
+    items.push(message('assistant', item.output))
+  }
+  return items
+}
+
+async function isTip(
+  client: AppServer,
+  threadId: string,
+  turnId: string,
+  signal: AbortSignal
+): Promise<boolean> {
+  const latest = await client.request<{ data: { id: string; status: string }[] }>(
+    'thread/turns/list',
+    { threadId, limit: 1, sortDirection: 'desc' },
+    signal
+  )
+  return latest.data[0]?.id === turnId && latest.data[0].status === 'completed'
+}
 
 export async function runCodex(
   input: GenerateInput | ArtifactInput,
   kind: 'answer' | 'document',
-  signal?: AbortSignal,
+  cancel?: AbortSignal,
   timeout = 150_000
-): Promise<{ output: string }> {
-  const instruction =
-    kind === 'document'
-      ? '日本語の設計文書を作成してください。'
-      : 'instruction' in input
-        ? input.instruction
-        : ''
-  if (!Array.isArray(input.context) || typeof instruction !== 'string' || !instruction.trim()) {
+): Promise<GenerateOutput> {
+  const prompt = kind === 'document' ? documentPrompt : 'instruction' in input && input.instruction
+  if (typeof prompt !== 'string' || !prompt.trim() || !Array.isArray(input.context)) {
     throw new Error('指示または会話履歴を読み取れませんでした。')
   }
-  const payload = JSON.stringify({ context: input.context, instruction })
-  if (Buffer.byteLength(payload) > 262144) throw new Error('会話履歴が長すぎます。')
-  const directory = await mkdtemp(join(tmpdir(), 'graphait-'))
-  const file = join(directory, 'answer')
+  if (!server || server.signal.aborted) server = new AppServer()
+  const client = server
+  const deadline = AbortSignal.timeout(timeout)
+  const signal = AbortSignal.any([client.signal, deadline, ...(cancel ? [cancel] : [])])
+  const parent = input.parent
+  // 同時に兄弟を作るとき、親を直接進められるのは最初の一件だけ。
+  const claim = parent && kind === 'answer' && !input.context.length && !busy.has(parent.threadId)
+  if (claim) busy.add(parent.threadId)
   try {
-    // デスクトップからの起動時も、一般的な CLI のインストール先を探索する。
-    const path = [
-      process.env.PATH,
-      join(homedir(), '.local/bin'),
-      join(process.env.MISE_DATA_DIR || join(homedir(), '.local/share/mise'), 'shims'),
-      ...(process.platform === 'win32'
-        ? [join(process.env.APPDATA || homedir(), 'npm')]
-        : ['/opt/homebrew/bin', '/usr/local/bin'])
-    ]
-      .filter(Boolean)
-      .join(delimiter)
-    await execa(
-      'codex',
-      [
-        'exec',
-        '--ignore-user-config',
-        '--ephemeral',
-        '--skip-git-repo-check',
-        '-s',
-        'read-only',
-        '-o',
-        file,
-        '-'
-      ],
-      {
-        cwd: directory,
-        env: { PATH: path },
-        cancelSignal: signal,
-        timeout,
-        input: (kind === 'answer' ? answerGuide : documentGuide) + '\n' + payload,
-        stdout: 'ignore',
-        stderr: 'ignore',
-        windowsHide: true
+    await client.ready
+    signal.throwIfAborted()
+    let threadId: string | undefined
+    if (claim && parent) {
+      if (await isTip(client, parent.threadId, parent.turnId, signal)) {
+        await client.request(
+          'thread/resume',
+          { threadId: parent.threadId, excludeTurns: true },
+          signal
+        )
+        threadId = parent.threadId
       }
-    )
-    const output = (await readFile(file, 'utf8')).trim()
-    if (!output) throw new Error('Codex CLI から空の回答が返りました。')
-    return { output }
-  } catch (error) {
-    if (error instanceof ExecaError) {
-      if (error.code === 'ENOENT')
-        throw new Error('Codex CLI が見つかりません。インストール先を確認してください。', {
-          cause: error
-        })
-      if (error.timedOut)
-        throw new Error('生成がタイムアウトしました。もう一度お試しください。', { cause: error })
-      throw new Error('生成できませんでした。Codex CLI のログイン状態と接続を確認してください。', {
-        cause: error
-      })
     }
+    if (!threadId) {
+      const options = kind === 'document' ? { sandbox: 'read-only' } : {}
+      const result = parent
+        ? await client.request<{ thread: { id: string } }>(
+            'thread/fork',
+            {
+              threadId: parent.threadId,
+              lastTurnId: parent.turnId,
+              ...options,
+              excludeTurns: true
+            },
+            signal
+          )
+        : await client.request<{ thread: { id: string } }>('thread/start', options, signal)
+      threadId = result.thread.id
+      if (parent && !(await isTip(client, threadId, parent.turnId, signal))) {
+        throw new Error(
+          '指定したターンで分岐できませんでした。Codex CLI のバージョンを確認してください。'
+        )
+      }
+    }
+    if (input.context.length) {
+      await client.request(
+        'thread/inject_items',
+        { threadId, items: await contextItems(client, input.context, signal) },
+        signal
+      )
+    }
+    const result = await client.turn(threadId, prompt, signal)
+    return kind === 'document' ? { output: result.output } : result
+  } catch (error) {
+    if (deadline.aborted)
+      throw new Error('生成がタイムアウトしました。もう一度お試しください。', { cause: error })
+    if (client.signal.aborted) throw client.signal.reason
     throw error
   } finally {
-    await rm(directory, { recursive: true, force: true })
+    if (claim && parent) busy.delete(parent.threadId)
   }
 }

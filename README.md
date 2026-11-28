@@ -31,7 +31,7 @@ make dev
 | `make lint` | Lint を実行する |
 | `make format` | コードを整形する |
 
-新しい回答や設計文書の生成には、端末にインストールした Codex CLI を使います。初回は `codex login` でログインしてください。
+新しい回答や設計文書の生成には、端末にインストールした Codex CLI の app-server を使います（動作確認版は 0.171.0）。初回は `codex login` でログインしてください。
 
 ## 会話の進め方
 
