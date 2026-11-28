@@ -2,6 +2,8 @@
 
 Graphait のデスクトップアプリは `desktop/` にあります。Electron、React、TypeScript、Tailwind CSS を使っています。
 
+会話を引き継ぐ仕組みは[会話履歴と設計文書](conversation.md)、画面の仕様は[会話グラフの表示と操作](interface.md)を参照してください。
+
 ## ソースから起動する
 
 Git、Make、[mise](https://mise.jdx.dev/) を用意します。macOS では Homebrew の `brew install mise` で mise をインストールできます。準備ができたら、リポジトリを取得して起動しましょう。
@@ -84,4 +86,4 @@ tag=$(gh release view --json tagName --jq .tagName)
 gh workflow run registries.yml -f tag="$tag" -f registry=homebrew
 ```
 
-[インストールする人向けの手順](registries.md) · [Graphait の紹介に戻る](../README.md)
+[インストールと使い方](../README.md#インストール)
