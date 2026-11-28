@@ -1,8 +1,11 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
+import { api } from '../api'
+import type { GraphaitApi } from '../api/types'
+import { generationContext } from '../domain/conversation'
 import toolLoan from '../domain/fixtures/tool-loan.json'
 import { appendBranch } from '../domain/graph'
 import { CARD_WIDTH, COLUMN_GAP, ROW_GAP, type Position } from '../domain/layout'
-import type { GraphNode, NodeId } from '../domain/node'
+import type { ChatNode, GraphNode, NodeId } from '../domain/node'
 
 export interface GraphState {
   nodes: GraphNode[]
@@ -15,9 +18,22 @@ export interface GraphState {
   needsLayout: boolean
   // 入力中の次の指示。ノードごとに持ち、送信か合流の確定で空にする。
   followUps: Record<NodeId, string>
+  // 下書きの指示を入力中の文字。送信で確定して空にする。
+  draftTexts: Record<NodeId, string>
+  // 回答を生成中のノード。保存しない。
+  pending: NodeId[]
+  // 生成に失敗したノードの、利用者に見せる message。次に生成を始めるときに消す。
+  errors: Record<NodeId, string>
   // 合流の参照元を選んでいる間の状態。origin は選択ボタンを押した回答で、常に先頭に入る。
   merge: { origin: NodeId; sources: NodeId[] } | null
   setFollowUp: (id: NodeId, text: string) => void
+  setDraftText: (id: NodeId, text: string) => void
+  // 下書きの回答を生成する。回答済み・生成中のノードには何もしない。
+  generate: (id: NodeId) => Promise<void>
+  // 参照元を親に子を足し、そのまま回答を生成する。
+  send: (parentIds: NodeId[], instruction: string) => NodeId
+  // 入力中の指示を下書きに確定して、回答を生成する。空なら何もしない。
+  submitDraft: (id: NodeId) => void
   startMerge: (origin: NodeId) => void
   toggleMergeSource: (id: NodeId) => void
   cancelMerge: () => void
@@ -38,7 +54,25 @@ function requireAnswered(nodes: GraphNode[], id: NodeId): void {
   }
 }
 
-export function createGraphStore(initial: GraphNode[]): UseBoundStore<StoreApi<GraphState>> {
+const without = <T>(record: Record<NodeId, T>, id: NodeId): Record<NodeId, T> => {
+  const next = { ...record }
+  delete next[id]
+  return next
+}
+
+const unconfiguredApi: GraphaitApi = {
+  generate: async () => {
+    throw new Error('生成の窓口が設定されていません。')
+  },
+  createArtifact: async () => {
+    throw new Error('生成の窓口が設定されていません。')
+  }
+}
+
+export function createGraphStore(
+  initial: GraphNode[],
+  graphaitApi: GraphaitApi = unconfiguredApi
+): UseBoundStore<StoreApi<GraphState>> {
   return create<GraphState>()((set, get) => ({
     nodes: initial,
     heights: {},
@@ -46,9 +80,61 @@ export function createGraphStore(initial: GraphNode[]): UseBoundStore<StoreApi<G
     pendingReveal: null,
     needsLayout: true,
     followUps: {},
+    draftTexts: {},
+    pending: [],
+    errors: {},
     merge: null,
 
     setFollowUp: (id, text) => set((state) => ({ followUps: { ...state.followUps, [id]: text } })),
+
+    setDraftText: (id, text) =>
+      set((state) => ({ draftTexts: { ...state.draftTexts, [id]: text } })),
+
+    generate: async (id) => {
+      const { nodes, pending } = get()
+      const node = nodes.find((candidate) => candidate.id === id)
+      if (!node || node.output || pending.includes(id)) return
+      set((state) => ({ pending: [...state.pending, id], errors: without(state.errors, id) }))
+      try {
+        const lookup = (parent: NodeId): ChatNode | undefined =>
+          get().nodes.find((candidate) => candidate.id === parent)
+        const sources = node.parents.map(lookup)
+        if (sources.some((source) => !source)) throw new Error('参照先の回答が見つかりません。')
+        const context = generationContext(sources as ChatNode[], lookup)
+        const { output } = await graphaitApi.generate({ instruction: node.instruction, context })
+        set((state) => ({
+          nodes: state.nodes.map((candidate) =>
+            candidate.id === id ? { ...candidate, output } : candidate
+          )
+        }))
+      } catch (error) {
+        const message = error instanceof Error ? error.message : '回答を取得できませんでした。'
+        set((state) => ({ errors: { ...state.errors, [id]: message } }))
+      } finally {
+        set((state) => ({ pending: state.pending.filter((pendingId) => pendingId !== id) }))
+      }
+    },
+
+    send: (parentIds, instruction) => {
+      const id = get().branch(parentIds, instruction)
+      void get().generate(id)
+      return id
+    },
+
+    submitDraft: (id) => {
+      const { nodes, draftTexts, pending } = get()
+      const node = nodes.find((candidate) => candidate.id === id)
+      if (!node || node.output || pending.includes(id)) return
+      const instruction = (draftTexts[id] ?? node.instruction).trim()
+      if (!instruction) return
+      set((state) => ({
+        nodes: state.nodes.map((candidate) =>
+          candidate.id === id ? { ...candidate, instruction } : candidate
+        ),
+        draftTexts: without(state.draftTexts, id)
+      }))
+      void get().generate(id)
+    },
 
     startMerge: (origin) => {
       requireAnswered(get().nodes, origin)
@@ -72,8 +158,10 @@ export function createGraphStore(initial: GraphNode[]): UseBoundStore<StoreApi<G
     confirmMerge: () => {
       const { merge, followUps } = get()
       if (!merge) throw new Error('参照元を選んでいません。')
-      const created = get().branch(merge.sources, (followUps[merge.origin] ?? '').trim())
+      const instruction = (followUps[merge.origin] ?? '').trim()
+      const created = get().branch(merge.sources, instruction)
       set((state) => ({ merge: null, followUps: { ...state.followUps, [merge.origin]: '' } }))
+      if (instruction) void get().generate(created)
       return created
     },
 
@@ -120,4 +208,4 @@ export function createGraphStore(initial: GraphNode[]): UseBoundStore<StoreApi<G
   }))
 }
 
-export const useGraphStore = createGraphStore(toolLoan as GraphNode[])
+export const useGraphStore = createGraphStore(toolLoan as GraphNode[], api)
