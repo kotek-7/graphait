@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react'
-import { useViewport } from '@xyflow/react'
 import { useGraphStore } from '../persistence'
 import { Answer } from './Answer'
 import { DocumentFace } from './DocumentControls'
@@ -7,13 +6,12 @@ import { FollowUp } from './FollowUp'
 import { Icon } from './Icon'
 import { ghostButtonClass } from './styles'
 
-// ノードを拡大して全文を読む。文字の大きさは、開く直前のグラフ上と同じにする。
+// ノードを拡大して全文を読む。文字はグラフの倍率が 100% のときと同じ大きさで表示する。
 export function EnlargedView(): React.JSX.Element {
   const id = useGraphStore((state) => state.enlarged)
   const node = useGraphStore((state) => state.nodes.find((candidate) => candidate.id === id))
   const flipped = useGraphStore((state) => id !== null && state.flipped.includes(id))
   const enlarge = useGraphStore((state) => state.enlarge)
-  const { zoom } = useViewport()
   const dialog = useRef<HTMLDialogElement>(null)
   const open = node !== undefined
 
@@ -39,7 +37,7 @@ export function EnlargedView(): React.JSX.Element {
       }}
     >
       {node && (
-        <div data-document-node style={{ zoom }}>
+        <div data-document-node>
           <header
             className={`sticky top-0 z-10 flex items-center gap-2 px-2.5 py-1.5 ${flipped ? 'bg-[#635443]' : 'bg-bar'}`}
           >
