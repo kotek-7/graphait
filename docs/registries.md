@@ -10,7 +10,7 @@ Release Please が安定版のタグを作り、electron-builder が OS ごと�
 | --- | --- | --- |
 | Homebrew | Universal DMG の署名・公証と起動を確認し、`packaging/homebrew/graphait.rb` を専用 Tap の `kotek-7/homebrew-tap` に置く | Graphait のリリースジョブが専用の deploy key で Cask を更新 |
 | Scoop | `packaging/scoop/graphait.json` を専用 Bucket の `kotek-7/scoop-bucket` に置く | Graphait のリリースジョブが両アーキテクチャの URL と SHA-256 を更新 |
-| Flathub | `packaging/flathub/` を `flathub/flathub` の提出用ブランチに載せる。実行時はホストの CLI を起動するため Flatpak のホスト実行権限を使用する。両エージェントの生成・再開とメタ情報を確認して提出する | Flathub 側で external-data-checker の更新を有効にし、両アーキテクチャの deb を追跡 |
+| Flathub | 同梱の Flatpak 定義はローカル配布用。Flathub 掲載用のマニフェストは作者が手書きし、作者自身が初回提出・レビュー対応を行う。[Flathub の方針](https://github.com/flathub/flathub/blob/master/AGENTS.md) | Flathub 側で external-data-checker の更新を有効にし、両アーキテクチャの deb を追跡 |
 | WinGet | Windows で `winget validate --manifest packaging/winget` とローカルインストールを確認し、定義を `microsoft/winget-pkgs` の `manifests/k/kotek-7/Graphait/0.4.1/` に提出する。次版の自動更新は初版の取り込み後に有効化する | Microsoft の WingetCreate が更新 PR を提出 |
 | AUR | AUR アカウントに専用 SSH 公開鍵を登録し、`graphait-bin` の名前と公開権限を確認する。`packaging/aur/PKGBUILD` を使い初回も公開ジョブから登録できる | deploy-aur が PKGBUILD と .SRCINFO を公開 |
 | Snap Store | `graphait` の名前を登録し、利用者の CLI を実行するための classic confinement 承認を取得する。ローカルで両アーキテクチャの起動を確認する | Release の deb にある Electron アプリを snap pack で包み、Snapcraft Publish で stable に登録 |
