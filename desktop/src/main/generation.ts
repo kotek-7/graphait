@@ -1,0 +1,42 @@
+import type { ArtifactInput, GenerateInput, GenerationContext } from '../renderer/src/api/types'
+import type { AgentCheckpoint } from '../renderer/src/domain/node'
+
+export interface GenerationAgent {
+  generate(
+    input: GenerateInput,
+    signal?: AbortSignal
+  ): Promise<{ output: string; checkpoint: AgentCheckpoint }>
+  createArtifact(input: ArtifactInput, signal?: AbortSignal): Promise<{ output: string }>
+}
+
+export const documentPrompt =
+  '対象ノードまでの会話に基づき、日本語の設計文書を作成してください。目的・確定した仕様・未決事項を区別し、ツールを使わず本文のみを Markdown で返してください。'
+
+export function planContinuation(
+  input: ArtifactInput,
+  agent: AgentCheckpoint['agent']
+): { checkpoint?: AgentCheckpoint; extra: GenerationContext[] } {
+  const turns = new Map(
+    input.context.flatMap((item) => ('id' in item ? [[item.id, item] as const] : []))
+  )
+  const baseId = input.sourceIds?.[0]
+  const base = baseId === undefined ? undefined : turns.get(baseId)
+  if (baseId !== undefined && !base) throw new Error('参照元の会話がありません。')
+  for (const turn of turns.values()) {
+    if (turn.checkpoint && turn.checkpoint.agent !== agent)
+      throw new Error('この Space の生成エージェントと履歴が一致しません。')
+  }
+  const checkpoint = base?.checkpoint
+  if (!checkpoint || !base) return { checkpoint: undefined, extra: input.context }
+  const inherited = new Set<number>()
+  const visit = (id: number): void => {
+    if (inherited.has(id)) return
+    inherited.add(id)
+    turns.get(id)?.parents.forEach(visit)
+  }
+  visit(base.id)
+  const extra: GenerationContext[] = input.context.filter(
+    (item) => 'mention' in item || !inherited.has(item.id)
+  )
+  return { checkpoint, extra }
+}

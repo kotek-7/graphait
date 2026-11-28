@@ -1,13 +1,15 @@
 import { AppServer } from './appServer'
-import type {
-  ArtifactInput,
-  GenerateInput,
-  GenerateOutput,
-  GenerationContext
-} from '../renderer/src/api/types'
+import { documentPrompt, planContinuation, type GenerationAgent } from './generation'
+import type { ArtifactInput } from '../renderer/src/api/types'
+import type { Turn, Mention } from '../renderer/src/domain/conversation'
+import type { CodexTurn } from '../renderer/src/domain/node'
 
-const documentPrompt =
-  '対象ノードまでの会話に基づき、日本語の設計文書を作成してください。目的・確定した仕様・未決事項を区別し、ツールを使わず本文のみを Markdown で返してください。'
+type GenerationContext = (Turn & { codex?: CodexTurn }) | Mention
+interface CodexInput {
+  parent?: CodexTurn
+  context: GenerationContext[]
+  instruction?: string
+}
 let server: AppServer | undefined
 const busy = new Set<string>()
 
@@ -85,11 +87,11 @@ async function isTip(
 }
 
 export async function runCodex(
-  input: GenerateInput | ArtifactInput,
+  input: CodexInput,
   kind: 'answer' | 'document',
   cancel?: AbortSignal,
   timeout = 150_000
-): Promise<GenerateOutput> {
+): Promise<{ output: string; codex?: CodexTurn }> {
   const prompt = kind === 'document' ? documentPrompt : 'instruction' in input && input.instruction
   if (typeof prompt !== 'string' || !prompt.trim() || !Array.isArray(input.context)) {
     throw new Error('指示または会話履歴を読み取れませんでした。')
@@ -153,5 +155,37 @@ export async function runCodex(
     throw error
   } finally {
     if (claim && parent) busy.delete(parent.threadId)
+  }
+}
+
+export const codexAgent: GenerationAgent = {
+  async generate(input, signal) {
+    const { parent, context } = codexInput(input)
+    const { output, codex } = await runCodex(
+      { parent, context, instruction: input.instruction },
+      'answer',
+      signal
+    )
+    if (!codex) throw new Error('Codex の回答の再開地点を取得できませんでした。')
+    return { output, checkpoint: { agent: 'codex', ...codex } }
+  },
+  createArtifact(input, signal) {
+    return runCodex(codexInput(input), 'document', signal)
+  }
+}
+
+function codexInput(input: ArtifactInput): CodexInput {
+  const { checkpoint, extra } = planContinuation(input, 'codex')
+  function ref(point: typeof checkpoint): CodexTurn | undefined {
+    if (point?.agent === 'codex') return { threadId: point.threadId, turnId: point.turnId }
+    return undefined
+  }
+  return {
+    parent: ref(checkpoint),
+    context: extra.map((item) => {
+      if ('mention' in item) return item
+      const { checkpoint, ...turn } = item
+      return { ...turn, codex: ref(checkpoint) }
+    })
   }
 }

@@ -1,6 +1,5 @@
 import { EventEmitter, on } from 'node:events'
-import { homedir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { cliPath } from './cliPath'
 import { createInterface } from 'node:readline'
 import { execa } from 'execa'
 import type { CodexTurn } from '../renderer/src/domain/node'
@@ -11,19 +10,6 @@ interface RpcMessage {
   params?: unknown
   result?: unknown
   error?: { message: string }
-}
-
-function cliPath(): string {
-  return [
-    process.env.PATH,
-    join(homedir(), '.local/bin'),
-    join(process.env.MISE_DATA_DIR || join(homedir(), '.local/share/mise'), 'shims'),
-    ...(process.platform === 'win32'
-      ? [join(process.env.APPDATA || homedir(), 'npm')]
-      : ['/opt/homebrew/bin', '/usr/local/bin'])
-  ]
-    .filter(Boolean)
-    .join(delimiter)
 }
 
 // 改行区切りの JSON-RPC。同じプロセスで複数の枝の応答・通知を受ける。

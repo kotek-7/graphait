@@ -11,8 +11,7 @@ function sameContent(a: GraphNode, b: GraphNode): boolean {
     a.output === b.output &&
     a.width === b.width &&
     a.artifact === b.artifact &&
-    a.codex?.threadId === b.codex?.threadId &&
-    a.codex?.turnId === b.codex?.turnId &&
+    a.checkpoint === b.checkpoint &&
     sameParents(a.parents, b.parents)
   )
 }

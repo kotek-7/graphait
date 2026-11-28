@@ -1,0 +1,106 @@
+import { forkSession, getSessionMessages, query } from '@anthropic-ai/claude-agent-sdk'
+import type { Options } from '@anthropic-ai/claude-agent-sdk'
+import type { ArtifactInput } from '../renderer/src/api/types'
+import type { AgentCheckpoint } from '../renderer/src/domain/node'
+import { claudeExecutable } from './cliPath'
+import { documentPrompt, planContinuation, type GenerationAgent } from './generation'
+
+const busy = new Set<string>()
+
+async function run(
+  input: ArtifactInput,
+  instruction: string,
+  document: boolean,
+  cancel?: AbortSignal
+): Promise<{ output: string; checkpoint: AgentCheckpoint }> {
+  if (!instruction.trim()) throw new Error('指示を入力してください。')
+  const { checkpoint, extra } = planContinuation(input, 'claude')
+  const parent = checkpoint?.agent === 'claude' ? checkpoint : undefined
+  const claim = parent && !document && !extra.length && !busy.has(parent.sessionId)
+  if (claim) busy.add(parent.sessionId)
+  const signal = AbortSignal.any([AbortSignal.timeout(150_000), ...(cancel ? [cancel] : [])])
+  const abortController = new AbortController()
+  const abort = (): void => abortController.abort()
+  signal.addEventListener('abort', abort, { once: true })
+  try {
+    let resume: string | undefined
+    if (parent) {
+      const history = await getSessionMessages(parent.sessionId)
+      if (!history.some((message) => message.uuid === parent.messageId))
+        throw new Error('指定した Claude の回答がセッションに見つかりません。')
+      resume =
+        claim && history.at(-1)?.uuid === parent.messageId
+          ? parent.sessionId
+          : (await forkSession(parent.sessionId, { upToMessageId: parent.messageId })).sessionId
+    }
+
+    const records = extra.map((item) => {
+      if ('mention' in item) return item
+      const { checkpoint, ...turn } = item
+      const tools = checkpoint?.agent === 'claude' && checkpoint.toolHistory
+      return tools ? { ...turn, tools } : turn
+    })
+    const prompt = records.length
+      ? '参照する会話履歴（mention は明示的な再言及）：\n' +
+        JSON.stringify(records) +
+        '\n今回の指示：\n' +
+        instruction
+      : instruction
+    signal.throwIfAborted()
+    const options: Options = {
+      resume,
+      abortController,
+      permissionMode: 'dontAsk',
+      ...(document ? { tools: [], strictMcpConfig: true, mcpServers: {} } : {}),
+      pathToClaudeCodeExecutable: await claudeExecutable()
+    }
+    signal.throwIfAborted()
+    const stream = query({ prompt, options })
+    const toolHistory: unknown[] = []
+    let messageId: string | undefined
+    try {
+      for await (const msg of stream) {
+        if ((msg.type === 'assistant' || msg.type === 'user') && !msg.parent_tool_use_id) {
+          const content = msg.message.content
+          if (Array.isArray(content)) {
+            if (msg.type === 'user') messageId = undefined
+            toolHistory.push(
+              ...content.filter(
+                (block) => block.type === 'tool_use' || block.type === 'tool_result'
+              )
+            )
+            if (msg.type === 'assistant') {
+              messageId = content.some((block) => block.type === 'text') ? msg.uuid : undefined
+            }
+          }
+        }
+        if (msg.type !== 'result') continue
+        signal.throwIfAborted()
+        if (msg.subtype !== 'success' || msg.is_error || !msg.result.trim())
+          throw new Error('Claude Code が生成を完了できませんでした。')
+        if (!messageId) throw new Error('Claude の回答の再開地点を取得できませんでした。')
+        const checkpoint: AgentCheckpoint = {
+          agent: 'claude',
+          sessionId: msg.session_id,
+          messageId,
+          ...(toolHistory.length ? { toolHistory } : {})
+        }
+        return { output: msg.result, checkpoint }
+      }
+      throw new Error('Claude Code が回答を返す前に終了しました。')
+    } finally {
+      stream.close()
+    }
+  } finally {
+    signal.removeEventListener('abort', abort)
+    if (claim && parent) busy.delete(parent.sessionId)
+  }
+}
+
+export const claudeAgent: GenerationAgent = {
+  generate: (input, signal) => run(input, input.instruction, false, signal),
+  async createArtifact(input, signal) {
+    const { output } = await run(input, documentPrompt, true, signal)
+    return { output }
+  }
+}

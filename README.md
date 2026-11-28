@@ -31,7 +31,14 @@ make dev
 | `make lint` | Lint を実行する |
 | `make format` | コードを整形する |
 
-新しい回答や設計文書の生成には、端末にインストールした Codex CLI の app-server を使います（動作確認版は 0.171.0）。初回は `codex login` でログインしてください。
+現在のデモには Space が一つあり、起動時に生成エージェントを選びます。既定は Codex です。利用する CLI を端末にインストールして認証してください。
+
+| エージェント | 開発版の起動 | 動作確認版 |
+| --- | --- | --- |
+| Codex | `make dev` | Codex CLI 0.171.0 |
+| Claude Code | `GRAPHAIT_AGENT=claude make dev` | Claude Code 2.1.331、Claude Agent SDK 0.3.331 |
+
+配布版も起動時に同じ環境変数を読みます。Claude Code が PATH にない場合は `GRAPHAIT_CLAUDE_PATH` に実行ファイルの絶対パスを指定できます。
 
 ## 会話の進め方
 

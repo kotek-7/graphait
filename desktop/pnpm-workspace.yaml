@@ -2,3 +2,7 @@ allowBuilds:
   electron: true
   electron-winstaller: false
   esbuild: true
+
+# Graphait runs the user's installed Claude Code on each release architecture.
+ignoredOptionalDependencies:
+  - '@anthropic-ai/claude-agent-sdk-*'
