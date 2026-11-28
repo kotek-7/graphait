@@ -11,6 +11,8 @@ export interface GraphState {
   selection: NodeId[]
   // 新しく足したノードを見える位置へ寄せる要求。測定が済んだら画面側が消す。
   pendingReveal: NodeId | null
+  // 初期配置が要るか。保存済みのグラフを読み込んだときは不要。
+  needsLayout: boolean
   // 入力中の次の指示。ノードごとに持ち、送信か合流の確定で空にする。
   followUps: Record<NodeId, string>
   // 合流の参照元を選んでいる間の状態。origin は選択ボタンを押した回答で、常に先頭に入る。
@@ -20,6 +22,7 @@ export interface GraphState {
   toggleMergeSource: (id: NodeId) => void
   cancelMerge: () => void
   confirmMerge: () => NodeId
+  hydrate: (nodes: GraphNode[]) => void
   setHeight: (id: NodeId, height: number) => void
   moveNode: (id: NodeId, position: Position) => void
   applyLayout: (positions: Map<NodeId, Position>) => void
@@ -41,6 +44,7 @@ export function createGraphStore(initial: GraphNode[]): UseBoundStore<StoreApi<G
     heights: {},
     selection: [],
     pendingReveal: null,
+    needsLayout: true,
     followUps: {},
     merge: null,
 
@@ -73,6 +77,8 @@ export function createGraphStore(initial: GraphNode[]): UseBoundStore<StoreApi<G
       return created
     },
 
+    hydrate: (nodes) => set({ nodes, needsLayout: false }),
+
     setHeight: (id, height) => {
       if (get().heights[id] === height) return
       set((state) => ({ heights: { ...state.heights, [id]: height } }))
@@ -85,7 +91,8 @@ export function createGraphStore(initial: GraphNode[]): UseBoundStore<StoreApi<G
 
     applyLayout: (positions) =>
       set((state) => ({
-        nodes: state.nodes.map((node) => ({ ...node, ...positions.get(node.id) }))
+        nodes: state.nodes.map((node) => ({ ...node, ...positions.get(node.id) })),
+        needsLayout: false
       })),
 
     select: (id, selected) =>
