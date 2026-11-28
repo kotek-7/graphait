@@ -1,19 +1,14 @@
-# 開発者ガイド
+# 🛠 Graphait を開発する
 
 Graphait のデスクトップアプリは `desktop/` にあります。Electron、React、TypeScript、Tailwind CSS を使っています。
 
-## 手元で起動する
+## 最初のウィンドウを開こう
 
-Git、Make、[mise](https://mise.jdx.dev/) を用意します。macOS では Homebrew の `brew install mise` で mise をインストールできます。初めて手元にコードを用意するときは、次のコマンドでリポジトリを取得してください。
+Git、Make、[mise](https://mise.jdx.dev/) を用意します。macOS では Homebrew の `brew install mise` で mise をインストールできます。準備ができたら、リポジトリを取得して起動しましょう。
 
 ```sh
 git clone https://github.com/kotek-7/graphait.git
 cd graphait
-```
-
-リポジトリのルートで依存パッケージをインストールし、アプリを起動します。
-
-```sh
 make setup
 make dev
 ```
@@ -31,9 +26,9 @@ make dev
 
 最初のコマンドは、このチェックアウトの Electron 実行ファイルにユーザー名前空間の利用を許可する AppArmor プロファイルを登録します。登録には sudo が必要です。Electron の更新などで実行パスが変わった場合は再登録してください。[Ubuntu のユーザー名前空間制限](https://documentation.ubuntu.com/release-notes/24.04/#unprivileged-user-namespace-restrictions)
 
-## 生成を試す
+## エージェントに最初の質問を送る
 
-使いたい CLI をインストールしてログインします。アプリの「設定」でエージェントを選べます。起動コマンドで指定する場合は、次のどちらかを使います。
+使いたい CLI をインストールしてログインします。アプリの「設定」でエージェントを選び、新しい Space の空のカードから質問できます。起動コマンドで指定する場合は、次のどちらかを使います。
 
 ```sh
 GRAPHAIT_AGENT=codex make dev
@@ -44,7 +39,7 @@ GRAPHAIT_AGENT=claude make dev
 
 動作確認に使ったバージョンは Codex CLI 0.171.0、Claude Code 2.1.331、Claude Agent SDK 0.3.331 です。
 
-## 変更を確認する
+## PR を出す前に
 
 | コマンド | 用途 |
 | --- | --- |
@@ -55,7 +50,7 @@ GRAPHAIT_AGENT=claude make dev
 
 `main` 向けの PR と `main` への push では、CI がロックファイルに従って依存パッケージをインストールし、Lint・テスト・型検査・ビルドを実行します。
 
-## 新しいバージョンを配布する
+## リリース担当者向けの公開手順
 
 初回はリポジトリの Settings → Actions → General → Workflow permissions で **Allow GitHub Actions to create and approve pull requests** を有効にしてください。
 
@@ -69,4 +64,24 @@ GRAPHAIT_AGENT=claude make dev
 | macOS | Intel、Apple Silicon、Universal（両対応） | .dmg |
 | Linux | x64、Arm64 | .deb、.rpm |
 
-初回はリポジトリの Settings → Actions → General → Workflow permissions で **Allow GitHub Actions to create and approve pull requests** を有効にします。リリース PR の内容を確認してマージすると、GitHub Actions が組み込みの `GITHUB_TOKEN` を使って配布ファイルを GitHub Release に添付します。署名、公証、Homebrew・Scoop の設定は[デスクトップ版の配布ガイド](registries.md)を参照してください。
+### Homebrew と Scoop にも届ける
+
+GitHub Releases に配布ファイルがそろうと、有効にした配布先のバージョンと SHA-256 を Actions が更新します。
+
+| 配布先 | Actions 変数 | Actions シークレット |
+| --- | --- | --- |
+| [Homebrew Tap](https://github.com/kotek-7/homebrew-tap) | `PUBLISH_HOMEBREW=true` | `HOMEBREW_TAP_KEY` |
+| [Scoop Bucket](https://github.com/kotek-7/scoop-bucket) | `PUBLISH_SCOOP=true` | `SCOOP_BUCKET_KEY` |
+
+各シークレットには、対象の配布リポジトリに書き込める SSH デプロイキーの秘密鍵を設定します。
+
+macOS の Developer ID 署名には `MAC_CSC_LINK`（Base64 形式の p12）と `MAC_CSC_KEY_PASSWORD`、公証には `APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD`、`APPLE_TEAM_ID` を設定します。Windows の署名には `WIN_CSC_LINK` と `WIN_CSC_KEY_PASSWORD` を使います。
+
+配布先の更新に失敗したら、最新の安定版について該当のジョブを再実行します。Graphait のリポジトリで次のコマンドを実行し、Scoop の場合は `registry=scoop` を指定します。
+
+```sh
+tag=$(gh release view --json tagName --jq .tagName)
+gh workflow run registries.yml -f tag="$tag" -f registry=homebrew
+```
+
+[インストールする人向けの手順](registries.md) · [Graphait の紹介に戻る](../README.md)
