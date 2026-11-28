@@ -15,6 +15,7 @@ import { CARD_WIDTH, COLUMN_GAP, ROW_GAP, layoutByDepth } from '../domain/layout
 import type { GraphNode, NodeId } from '../domain/node'
 import { useGraphStore } from '../store/graphStore'
 import { ChatNodeCard, type ChatFlowNode } from './ChatNodeCard'
+import { MergeBar } from './MergeBar'
 import { revealViewport } from './viewport'
 
 const nodeTypes = { chat: ChatNodeCard }
@@ -105,6 +106,19 @@ function Canvas(): React.JSX.Element {
     void setViewport(revealViewport(getViewport(), box, { width, height }), { duration: 200 })
   }, [pendingReveal, graph, heights, width, height, getViewport, setViewport])
 
+  // 参照元の選択は Esc で取り消す。
+  const merging = useGraphStore((state) => state.merge !== null)
+  useEffect(() => {
+    if (!merging) return
+    const cancel = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      useGraphStore.getState().cancelMerge()
+    }
+    window.addEventListener('keydown', cancel)
+    return () => window.removeEventListener('keydown', cancel)
+  }, [merging])
+
   return (
     <ReactFlow
       nodes={flowNodes}
@@ -120,6 +134,7 @@ function Canvas(): React.JSX.Element {
       selectionOnDrag
     >
       <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
+      <MergeBar />
     </ReactFlow>
   )
 }
