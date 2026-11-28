@@ -9,7 +9,7 @@ Release Please が安定版のタグを作り、electron-builder が OS ごと�
 | 配布先 | 最初に行う作業 | 登録後の更新 |
 | --- | --- | --- |
 | Homebrew | Universal DMG の署名・公証と起動を確認し、`packaging/homebrew/graphait.rb` を専用 Tap の `kotek-7/homebrew-tap` に置く | Graphait のリリースジョブが専用の deploy key で Cask を更新 |
-| Scoop | `packaging/scoop/graphait.json` をローカルインストールして確認し、`ScoopInstaller/Extras` に提出する | Bucket の Excavator が `checkver` と `autoupdate` を使用 |
+| Scoop | `packaging/scoop/graphait.json` を専用 Bucket の `kotek-7/scoop-bucket` に置く | Graphait のリリースジョブが両アーキテクチャの URL と SHA-256 を更新 |
 | Flathub | `packaging/flathub/` を `flathub/flathub` の提出用ブランチに載せる。実行時はホストの CLI を起動するため Flatpak のホスト実行権限を使用する。両エージェントの生成・再開とメタ情報を確認して提出する | Flathub 側で external-data-checker の更新を有効にし、両アーキテクチャの deb を追跡 |
 | WinGet | Windows で `winget validate --manifest packaging/winget` とローカルインストールを確認し、定義を `microsoft/winget-pkgs` の `manifests/k/kotek-7/Graphait/0.4.1/` に提出する。次版の自動更新は初版の取り込み後に有効化する | Microsoft の WingetCreate が更新 PR を提出 |
 | AUR | AUR アカウントに専用 SSH 公開鍵を登録し、`graphait-bin` の名前と公開権限を確認する。`packaging/aur/PKGBUILD` を使い初回も公開ジョブから登録できる | deploy-aur が PKGBUILD と .SRCINFO を公開 |
@@ -24,7 +24,7 @@ Homebrew Tap の deploy key は Tap にのみ書き込みを許可し、秘密�
 | 環境 | コマンド |
 | --- | --- |
 | Windows / WinGet | `winget install --id kotek-7.Graphait -e` |
-| Windows / Scoop | `scoop bucket add extras` の後に `scoop install extras/graphait` |
+| Windows / Scoop | `scoop bucket add kotek-7 https://github.com/kotek-7/scoop-bucket` の後に `scoop install kotek-7/graphait` |
 | macOS / Homebrew | `brew install --cask kotek-7/tap/graphait` |
 | Linux / Flathub | `flatpak install flathub io.github.kotek_7.Graphait` |
 | Linux / Snap | `sudo snap install graphait --classic` |
@@ -36,6 +36,7 @@ Homebrew Tap の deploy key は Tap にのみ書き込みを許可し、秘密�
 
 | Variable（値は `true`） | Secret | 用途 |
 | --- | --- | --- |
+| `PUBLISH_SCOOP` | `SCOOP_BUCKET_KEY` | 専用 Bucket の SSH deploy key |
 | `PUBLISH_HOMEBREW` | `HOMEBREW_TAP_KEY` | 専用 Tap を更新する SSH 秘密鍵 |
 | `PUBLISH_WINGET` | `WINGET_TOKEN` | winget-pkgs の fork と更新 PR に使用する GitHub トークン |
 | `PUBLISH_AUR` | `AUR_SSH_KEY` | AUR アカウントに対応する SSH 秘密鍵 |
@@ -51,4 +52,4 @@ macOS の Developer ID 署名には `MAC_CSC_LINK`（証明書と秘密鍵を含
 gh workflow run registries.yml -f tag=v0.4.1 -f registry=aur
 ```
 
-`registry` には `homebrew`、`aur`、`winget`、`snap` を指定できる。手動実行は指定先の variable が無効でも処理する。WinGet の完了は更新 PR の提出までで、利用者への反映はコミュニティリポジトリへのマージ後になる。[WingetCreate](https://github.com/microsoft/winget-create)
+`registry` には `homebrew`、`scoop`、`aur`、`winget`、`snap` を指定できる。手動実行は指定先の variable が無効でも処理する。WinGet の完了は更新 PR の提出までで、利用者への反映はコミュニティリポジトリへのマージ後になる。[WingetCreate](https://github.com/microsoft/winget-create)
