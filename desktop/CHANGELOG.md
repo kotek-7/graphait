@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.6.0](https://github.com/kotek-7/graphait/compare/v0.5.0...v0.6.0) (2026-11-28)
+
+
+### Features
+
+* display design documents as linked graph nodes ([#31](https://github.com/kotek-7/graphait/issues/31)) ([13024d1](https://github.com/kotek-7/graphait/commit/13024d158b65da921ccae56d98ade8881af9e478))
+
+
+### Bug Fixes
+
+* center icons in footer buttons ([#26](https://github.com/kotek-7/graphait/issues/26)) ([9d01f2b](https://github.com/kotek-7/graphait/commit/9d01f2b2237334dfb73cf1e985de8886ee717b0c))
+
 ## [0.5.0](https://github.com/kotek-7/graphait/compare/v0.4.1...v0.5.0) (2026-11-28)
 
 
