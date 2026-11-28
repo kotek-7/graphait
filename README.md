@@ -56,3 +56,13 @@ make dev
 - [会話履歴と設計文書](docs/conversation.md)
 - [会話グラフの UI 設計と Blender の操作体系](docs/interface.md)
 - [チケット整理](docs/tickets.md)
+
+## CI とリリース
+
+`main` 向けの PR と `main` への push で、依存関係をロックファイルからインストールし、Lint・テスト・型検査・ビルドを実行します。
+
+1. `desktop/` の変更を Conventional Commits（例：`feat:`、`fix:`）として `main` に取り込みます。CI が通ると Release Please がリリース PR を作成・更新します。
+2. バージョンと `desktop/CHANGELOG.md` を確認してリリース PR をマージすると、Release Please が `vX.Y.Z` タグと GitHub Release を作成します。
+3. 同じワークフローがそのタグから Linux x64（deb）、Windows x64（exe）、macOS arm64（dmg）をビルドし、3種類がそろった時点で Release に添付します。失敗した場合は該当する Actions 実行の「Re-run failed jobs」から再開できます。
+
+初回はリポジトリの Settings → Actions → General → Workflow permissions で **Allow GitHub Actions to create and approve pull requests** を有効にします。ワークフローは組み込みの `GITHUB_TOKEN` を使い、PR の承認とマージは人が行います。配布ファイルへのコード署名と macOS の公証は設定していません。

@@ -2,6 +2,8 @@
   "name": "graphait",
   "version": "0.1.0",
   "private": true,
+  "homepage": "https://github.com/kotek-7/graphait",
+  "author": "kotek-7 <62449493+kotek-7@users.noreply.github.com>",
   "description": "Graphait: AI との設計相談をグラフで進めるデスクトップアプリ",
   "main": "./out/main/index.js",
   "scripts": {
