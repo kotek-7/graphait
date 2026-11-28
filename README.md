@@ -63,6 +63,12 @@ make dev
 
 1. `desktop/` の変更を Conventional Commits（例：`feat:`、`fix:`）として `main` に取り込みます。CI が通ると Release Please がリリース PR を作成・更新します。
 2. バージョンと `desktop/CHANGELOG.md` を確認してリリース PR をマージすると、Release Please が `vX.Y.Z` タグと GitHub Release を作成します。
-3. 同じワークフローがそのタグから Linux x64（deb）、Windows x64（exe）、macOS arm64（dmg）をビルドし、3種類がそろった時点で Release に添付します。失敗した場合は該当する Actions 実行の「Re-run failed jobs」から再開できます。
+3. 同じワークフローがそのタグから 以下の配布ファイルをビルドし、すべてそろった時点で Release に添付します。失敗した場合は該当する Actions 実行の「Re-run failed jobs」から再開できます。
+
+| OS | CPU | 配布形式 |
+| --- | --- | --- |
+| Windows | x64、Arm64 | インストーラー（.exe） |
+| macOS | Intel、Apple Silicon、Universal（両対応） | .dmg |
+| Linux | x64、Arm64 | .deb、.rpm |
 
 初回はリポジトリの Settings → Actions → General → Workflow permissions で **Allow GitHub Actions to create and approve pull requests** を有効にします。ワークフローは組み込みの `GITHUB_TOKEN` を使い、PR の承認とマージは人が行います。配布ファイルへのコード署名と macOS の公証は設定していません。

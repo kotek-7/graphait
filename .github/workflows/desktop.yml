@@ -45,15 +45,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-24.04
-            target: --linux deb --x64
-            file: '*.deb'
-          - os: windows-latest
-            target: --win nsis --x64
-            file: '*.exe'
-          - os: macos-15
-            target: --mac dmg --arm64
-            file: '*.dmg'
+          - { os: ubuntu-24.04, arch: x64, target: linux deb rpm }
+          - { os: ubuntu-24.04-arm, arch: arm64, target: linux deb rpm }
+          - { os: windows-latest, arch: x64, target: win nsis }
+          - { os: windows-latest, arch: arm64, target: win nsis }
+          - { os: macos-15, arch: x64, target: mac dmg }
+          - { os: macos-15, arch: arm64, target: mac dmg }
+          - { os: macos-15, arch: universal, target: mac dmg }
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -66,11 +64,18 @@ jobs:
       - uses: jdx/mise-action@v3
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: pnpm exec electron-builder ${{ matrix.target }} --publish never
+      - name: Install RPM packaging tools
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm
+      - run: pnpm exec electron-builder --${{ matrix.target }} --${{ matrix.arch }} --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: installer-${{ matrix.os }}
-          path: desktop/dist/${{ matrix.file }}
+          name: installer-${{ matrix.os }}-${{ matrix.arch }}
+          path: |
+            desktop/dist/*.deb
+            desktop/dist/*.rpm
+            desktop/dist/*.exe
+            desktop/dist/*.dmg
           if-no-files-found: error
 
   attach:
