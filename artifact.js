@@ -36,22 +36,22 @@ export function createArtifactReader(lookup, persist) {
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   function display() {
-    download.hidden=!node.artifact;
-    title.textContent='ノード '+node.id+(node.artifact && node.artifact.kind!=='design'?' の保存文書':' の設計文書');
+    const hasDesign=node.artifact?.kind==='design';
+    download.hidden=!hasDesign;
+    title.textContent='ノード '+node.id+' の設計文書';
     dialog.setAttribute('aria-label',title.textContent);
     const busy=jobs.has(node);
     run.disabled=busy;
     run.textContent=busy?'作成中…':node.artifact?.kind==='design'?'設計文書を更新':'設計文書を作成';
     body.replaceChildren();
-    if(node.artifact) {
+    if(hasDesign) {
       const article=renderAnswer(node.artifact.markdown);
       article.setAttribute('aria-label',title.textContent);
       body.append(article);
     }
     status.textContent=errors.get(node)??'';
   }
-  form.onsubmit=async event=>{
-    event.preventDefault();
+  async function generateDesign() {
     const target=node;
     if(jobs.has(target)) return;
     jobs.add(target);errors.delete(target);display();
@@ -72,12 +72,14 @@ export function createArtifactReader(lookup, persist) {
       jobs.delete(target);
       if(dialog.open&&target===node) display();
     }
-  };
+  }
+  form.onsubmit=event=>{event.preventDefault();generateDesign();};
   return {
     get open(){return dialog.open;},
     show(target) {
       node=target;
       display();dialog.showModal();dialog.scrollTop=0;
+      if(node.artifact?.kind!=='design') generateDesign();
     }
   };
 }
