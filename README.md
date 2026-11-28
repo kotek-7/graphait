@@ -21,13 +21,6 @@ Graphait は Codex や Claude Code との会話をグラフで進めるデスク
 | 二つの案を組み合わせる | 次の指示を書き、入力欄の横の「ほかの回答を選んで引き継ぐ」を押します。もう一方のカードを選んで確定します。 |
 | 決まったことを文書で読む | カードの文書アイコンを押すと、そこまでの会話から設計文書を作成します。次に開いたときは同じ文書を読めます。 |
 
-<details>
-<summary>📄 サンプルの設計文書を読む</summary>
-
-![電動ドリル2台の貸出・返却試行。目的、貸出から返却までの手順、試行後の判断、未決事項をまとめた文書](docs/images/design-document.png)
-
-</details>
-
 ## 起動する
 
 Windows・macOS・Linux の配布ファイルは [GitHub Releases](https://github.com/kotek-7/graphait/releases) の **Assets** に掲載されます。紹介した機能をソースから試すには、Git・Make・[mise](https://mise.jdx.dev/) を用意して次のコマンドを実行してください。
@@ -47,6 +40,9 @@ make dev
 
 会話、下書き、カードの配置、設計文書は端末内に保存されます。アプリを開き直すと、前回の Space から続けられます。
 
----
+## ガイド
 
-[会話を引き継ぐ仕組み](docs/conversation.md) · [グラフの操作設計](docs/interface.md) · [開発環境・Ubuntu の起動設定・リリース手順](docs/development.md) · [開発チケット](docs/tickets/README.md)
+- [利用ガイド](docs/usage.md)　どこまでの会話を引き継ぐか、回答を全文で読むにはどうするかなど、グラフの使い方を説明します。
+- [開発者ガイド](docs/development.md)　ソースを変更する人向けの、ローカルでの起動・テスト・リリースの手順です。
+
+このリポジトリを編集するコーディングエージェントへの作業指示は、ルートの `AGENTS.md` にあります。
