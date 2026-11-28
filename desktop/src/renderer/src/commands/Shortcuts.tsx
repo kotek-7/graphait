@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useReactFlow, useViewportStore } from '@xyflow/react'
 import type { NodeId } from '../domain/node'
-import { useGraphStore } from '../store/graphStore'
+import { useSpace } from '../persistence'
 import { zoomAt } from '../ui/viewport'
 import { registry } from './commands'
 import type { CommandContext } from './context'
@@ -26,13 +26,14 @@ function focusNodeInput(id: NodeId): boolean {
 }
 
 // いま有効な場面。ガイドや拡大表示を開いている間は、その場面の操作だけを受ける。
-function currentScope(): Scope {
+function currentScope(graph: CommandContext['graph']): Scope {
   if (useGuideStore.getState().open) return 'guide'
-  return useGraphStore.getState().enlarged !== null ? 'reader' : 'graph'
+  return graph.getState().enlarged !== null ? 'reader' : 'graph'
 }
 
 // キー入力を受けて、登録されたコマンドを実行する。画面には何も描かない。
 export function Shortcuts(): null {
+  const { store } = useSpace()
   const { getViewport, setViewport, fitView } = useReactFlow()
   const width = useViewportStore((state) => state.width)
   const height = useViewportStore((state) => state.height)
@@ -41,7 +42,7 @@ export function Shortcuts(): null {
   useEffect(() => {
     const center = { x: width / 2, y: height / 2 }
     context.current = {
-      graph: useGraphStore,
+      graph: store,
       view: {
         pan: (dx, dy) => {
           const viewport = getViewport()
@@ -77,11 +78,12 @@ export function Shortcuts(): null {
       editing: () => isEditableTarget(document.activeElement),
       blur: () => (document.activeElement as HTMLElement | null)?.blur()
     }
-  }, [getViewport, setViewport, fitView, width, height])
+  }, [store, getViewport, setViewport, fitView, width, height])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (context.current) dispatchKey(event, registry, currentScope(), context.current)
+      if (!context.current || document.querySelector('[popover]:popover-open')) return
+      dispatchKey(event, registry, currentScope(context.current.graph), context.current)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

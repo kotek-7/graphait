@@ -1,8 +1,11 @@
-import { ElectronAPI } from '@electron-toolkit/preload'
+import type { SettingsApi } from './settings'
+
+import type { SpacesApi, SpaceGenerationApi } from './spaces'
 
 declare global {
   interface Window {
-    electron: ElectronAPI
-    api: unknown
+    api: SpaceGenerationApi
+    spaces: SpacesApi
+    settings: SettingsApi
   }
 }

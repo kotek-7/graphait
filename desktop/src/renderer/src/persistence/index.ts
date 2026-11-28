@@ -1,33 +1,30 @@
-import { useGraphStore } from '../store/graphStore'
+import { createContext, useContext } from 'react'
+import { useStore } from 'zustand'
+import { spaceApi } from '../api'
+import { createGraphStore, type GraphState } from '../store/graphStore'
 import { attachPersistence } from './attach'
-import { createMemoryRepository } from './memoryRepository'
 import { createWriteQueue } from './writeQueue'
 
-// SQLite の実装ができたら、ここを差し替える。画面側は GraphRepository しか知らない。
-const repository = createMemoryRepository()
+export async function openSpace(id: string): Promise<SpaceSession> {
+  const saved = await window.spaces.load(id)
+  const queue = createWriteQueue({ apply: (changes) => window.spaces.apply(id, changes) })
+  const store = createGraphStore(saved.nodes, spaceApi(id, queue))
+  store.setState({ needsLayout: saved.needsLayout })
+  attachPersistence(store, queue)
+  return { id, store, queue }
+}
 
-export const writeQueue = createWriteQueue(repository)
-
-// 保存済みのグラフを読み込み、以降の変更を裏で書き込む。画面を出す前に一度だけ呼ぶ。
-export async function startPersistence(): Promise<void> {
-  const store = useGraphStore
-  let saved
-  try {
-    saved = await repository.load()
-  } catch (error) {
-    // 読めないときに初期状態を書くと、保存済みのデータを上書きしてしまう。
-    console.error('保存済みのグラフを読み込めませんでした。保存は行いません。', error)
-    return
-  }
-
-  if (saved) {
-    store.getState().hydrate(saved)
-  } else {
-    // 初回は、いまの初期状態（デモ）を保存先に作る。
-    for (const node of store.getState().nodes) writeQueue.enqueue({ type: 'upsert-node', node })
-  }
-  attachPersistence(store, writeQueue)
-
-  // 閉じる直前に、溜まっている変更を書き出す。
-  window.addEventListener('pagehide', () => void writeQueue.flush())
+export interface SpaceSession {
+  id: string
+  store: ReturnType<typeof createGraphStore>
+  queue: ReturnType<typeof createWriteQueue>
+}
+export const SpaceContext = createContext<SpaceSession | null>(null)
+export function useSpace(): SpaceSession {
+  const session = useContext(SpaceContext)
+  if (!session) throw new Error('Space を開いていません。')
+  return session
+}
+export function useGraphStore<T>(select: (state: GraphState) => T): T {
+  return useStore(useSpace().store, select)
 }

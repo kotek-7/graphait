@@ -1,5 +1,19 @@
-import { createMockApi } from './mockApi'
+import type { WriteQueue } from '../persistence/writeQueue'
 import type { GraphaitApi } from './types'
 
-// バックエンドの方針が決まるまではモックを使う。つなぐときは、ここを createHttpApi() に替える。
-export const api: GraphaitApi = createMockApi({ delayMs: 1200 })
+export function spaceApi(id: string, queue: WriteQueue): GraphaitApi {
+  async function flush(): Promise<void> {
+    await queue.flush()
+    if (queue.status() === 'error') throw new Error('生成に使うノードを保存できませんでした。')
+  }
+  return {
+    generate: async (input) => {
+      await flush()
+      return window.api.generate(id, input)
+    },
+    createArtifact: async (input) => {
+      await flush()
+      return window.api.createArtifact(id, input)
+    }
+  }
+}

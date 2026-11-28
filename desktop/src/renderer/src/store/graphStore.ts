@@ -1,11 +1,9 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
-import { api } from '../api'
-import type { GraphaitApi } from '../api/types'
-import { generationContext } from '../domain/conversation'
-import toolLoan from '../domain/fixtures/tool-loan.json'
+import type { GenerationContext, GraphaitApi } from '../api/types'
+import { conversationPath, generationContext } from '../domain/conversation'
 import { appendBranch } from '../domain/graph'
 import { CARD_WIDTH, COLUMN_GAP, ROW_GAP, type Position } from '../domain/layout'
-import type { ChatNode, GraphNode, NodeId } from '../domain/node'
+import { restoreCheckpoints, type GraphNode, type NodeId } from '../domain/node'
 
 export interface GraphState {
   nodes: GraphNode[]
@@ -22,12 +20,13 @@ export interface GraphState {
   enlarged: NodeId | null
   // 入力中の次の指示。ノードごとに持ち、送信か合流の確定で空にする。
   followUps: Record<NodeId, string>
-  // 下書きの指示を入力中の文字。送信で確定して空にする。
-  draftTexts: Record<NodeId, string>
   // 回答を生成中のノード。保存しない。
   pending: NodeId[]
   // 生成に失敗したノードの、利用者に見せる message。次に生成を始めるときに消す。
   errors: Record<NodeId, string>
+  generateDocument: (id: NodeId) => Promise<void>
+  flipped: NodeId[]
+  flip: (id: NodeId) => void
   // 合流の参照元を選んでいる間の状態。origin は選択ボタンを押した回答で、常に先頭に入る。
   merge: { origin: NodeId; sources: NodeId[] } | null
   trace: (id: NodeId | null) => void
@@ -78,12 +77,20 @@ const unconfiguredApi: GraphaitApi = {
   }
 }
 
+function withCheckpoints(context: GenerationContext[], nodes: GraphNode[]): GenerationContext[] {
+  const refs = new Map(nodes.map((node) => [node.id, node.checkpoint]))
+  return context.map((item) => {
+    const checkpoint = 'id' in item && refs.get(item.id)
+    return checkpoint ? { ...item, checkpoint } : item
+  })
+}
+
 export function createGraphStore(
   initial: GraphNode[],
   graphaitApi: GraphaitApi = unconfiguredApi
 ): UseBoundStore<StoreApi<GraphState>> {
   return create<GraphState>()((set, get) => ({
-    nodes: initial,
+    nodes: restoreCheckpoints(initial),
     heights: {},
     selection: [],
     pendingReveal: null,
@@ -91,10 +98,50 @@ export function createGraphStore(
     traced: null,
     enlarged: null,
     followUps: {},
-    draftTexts: {},
     pending: [],
     errors: {},
     merge: null,
+    flipped: [],
+    flip: (id) => {
+      const showing = get().flipped.includes(id)
+      set((state) => ({
+        flipped: showing ? state.flipped.filter((item) => item !== id) : [...state.flipped, id]
+      }))
+      if (!showing) void get().generateDocument(id)
+    },
+
+    generateDocument: async (id) => {
+      const { nodes, pending } = get()
+      const node = nodes.find((candidate) => candidate.id === id)
+      if (!node?.output || node.artifact || pending.includes(id)) return
+      set((state) => ({ pending: [...state.pending, id], errors: without(state.errors, id) }))
+      try {
+        const context = conversationPath(node, (key) =>
+          nodes.find((candidate) => candidate.id === key)
+        )
+        const { output } = await graphaitApi.createArtifact({
+          targetId: id,
+          sourceIds: [id],
+          context: withCheckpoints(context, nodes)
+        })
+        set((state) => ({
+          nodes: state.nodes.map((candidate) =>
+            candidate.id === id && !candidate.artifact
+              ? { ...candidate, artifact: { kind: 'design', markdown: output } }
+              : candidate
+          )
+        }))
+      } catch (error) {
+        set((state) => ({
+          errors: {
+            ...state.errors,
+            [id]: error instanceof Error ? error.message : '設計文書を作成できませんでした。'
+          }
+        }))
+      } finally {
+        set((state) => ({ pending: state.pending.filter((key) => key !== id) }))
+      }
+    },
 
     trace: (id) => {
       if (get().traced !== id) set({ traced: id })
@@ -107,7 +154,13 @@ export function createGraphStore(
     setFollowUp: (id, text) => set((state) => ({ followUps: { ...state.followUps, [id]: text } })),
 
     setDraftText: (id, text) =>
-      set((state) => ({ draftTexts: { ...state.draftTexts, [id]: text } })),
+      set((state) => ({
+        nodes: state.nodes.map((node) =>
+          node.id === id && !node.output && !state.pending.includes(id)
+            ? { ...node, instruction: text }
+            : node
+        )
+      })),
 
     generate: async (id) => {
       const { nodes, pending } = get()
@@ -115,15 +168,21 @@ export function createGraphStore(
       if (!node || node.output || pending.includes(id)) return
       set((state) => ({ pending: [...state.pending, id], errors: without(state.errors, id) }))
       try {
-        const lookup = (parent: NodeId): ChatNode | undefined =>
-          get().nodes.find((candidate) => candidate.id === parent)
-        const sources = node.parents.map(lookup)
-        if (sources.some((source) => !source)) throw new Error('参照先の回答が見つかりません。')
-        const context = generationContext(sources as ChatNode[], lookup)
-        const { output } = await graphaitApi.generate({ instruction: node.instruction, context })
+        const lookup = (key: NodeId): GraphNode | undefined => nodes.find((n) => n.id === key)
+        const sources = node.parents.map((key) => {
+          const parent = lookup(key)
+          if (!parent?.output) throw new Error('参照先の回答が見つかりません。')
+          return parent
+        })
+        const { output, checkpoint } = await graphaitApi.generate({
+          targetId: id,
+          instruction: node.instruction,
+          sourceIds: node.parents,
+          context: withCheckpoints(generationContext(sources, lookup), nodes)
+        })
         set((state) => ({
           nodes: state.nodes.map((candidate) =>
-            candidate.id === id ? { ...candidate, output } : candidate
+            candidate.id === id ? { ...candidate, output, checkpoint } : candidate
           )
         }))
       } catch (error) {
@@ -141,16 +200,15 @@ export function createGraphStore(
     },
 
     submitDraft: (id) => {
-      const { nodes, draftTexts, pending } = get()
+      const { nodes, pending } = get()
       const node = nodes.find((candidate) => candidate.id === id)
       if (!node || node.output || pending.includes(id)) return
-      const instruction = (draftTexts[id] ?? node.instruction).trim()
+      const instruction = node.instruction.trim()
       if (!instruction) return
       set((state) => ({
         nodes: state.nodes.map((candidate) =>
           candidate.id === id ? { ...candidate, instruction } : candidate
-        ),
-        draftTexts: without(state.draftTexts, id)
+        )
       }))
       void get().generate(id)
     },
@@ -184,7 +242,7 @@ export function createGraphStore(
       return created
     },
 
-    hydrate: (nodes) => set({ nodes, needsLayout: false }),
+    hydrate: (nodes) => set({ nodes: restoreCheckpoints(nodes), needsLayout: false }),
 
     setHeight: (id, height) => {
       if (get().heights[id] === height) return
@@ -235,5 +293,3 @@ export function createGraphStore(
     clearReveal: () => set({ pendingReveal: null })
   }))
 }
-
-export const useGraphStore = createGraphStore(toolLoan as GraphNode[], api)

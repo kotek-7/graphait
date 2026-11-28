@@ -1,5 +1,5 @@
 import { Panel } from '@xyflow/react'
-import { useGraphStore } from '../store/graphStore'
+import { useGraphStore } from '../persistence'
 import { Icon } from './Icon'
 
 // 参照元を選んでいる間だけ出る。選んだ件数と、確定・取り消しのボタン。

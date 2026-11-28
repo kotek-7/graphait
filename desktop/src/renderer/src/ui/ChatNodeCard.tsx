@@ -1,7 +1,7 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
 import { CARD_WIDTH } from '../domain/layout'
 import type { GraphNode } from '../domain/node'
-import { useGraphStore } from '../store/graphStore'
+import { useGraphStore } from '../persistence'
 import { Answer } from './Answer'
 import { DraftEditor } from './DraftEditor'
 import { FollowUp } from './FollowUp'
@@ -38,6 +38,8 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
   const toggleMergeSource = useGraphStore((state) => state.toggleMergeSource)
   const trace = useGraphStore((state) => state.trace)
   const enlarge = useGraphStore((state) => state.enlarge)
+  const flipped = useGraphStore((state) => state.flipped.includes(chat.id))
+  const flip = useGraphStore((state) => state.flip)
   const picking = role !== 'none'
 
   const outline =
@@ -79,10 +81,21 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           {!draft && (
             <button
               type="button"
+              className={`nodrag ml-auto ${ghostButtonClass}`}
+              title={flipped ? '回答に戻る' : '設計文書を開く'}
+              aria-pressed={flipped}
+              onClick={() => flip(chat.id)}
+            >
+              <Icon name={flipped ? 'prompt' : 'document'} />
+            </button>
+          )}
+          {!draft && (!flipped || chat.artifact) && (
+            <button
+              type="button"
               title="ノードを拡大"
               aria-label="ノードを拡大"
               aria-haspopup="dialog"
-              className={`nodrag ml-auto ${ghostButtonClass}`}
+              className={`nodrag ${ghostButtonClass}`}
               onClick={() => enlarge(chat.id)}
             >
               <Icon name="expand" />
@@ -92,6 +105,18 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
         <div className="flex flex-col gap-3 p-[13px]">
           {draft ? (
             <DraftEditor node={chat} busy={busy} />
+          ) : flipped ? (
+            chat.artifact ? (
+              <ReadingPreview
+                maxHeight={320}
+                label="設計文書の続きを読む"
+                onExpand={() => enlarge(chat.id)}
+              >
+                <Answer source={chat.artifact.markdown} label="設計文書" />
+              </ReadingPreview>
+            ) : busy ? (
+              <span role="status">設計文書を作成中…</span>
+            ) : null
           ) : (
             <>
               <ReadingPreview
@@ -112,12 +137,12 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
               </ReadingPreview>
             </>
           )}
-          {error && (
+          {error && (draft || flipped) && (
             <p role="alert" className="text-error">
               {error}
             </p>
           )}
-          <FollowUp node={chat} />
+          {!flipped && <FollowUp node={chat} />}
         </div>
       </div>
       {(role === 'candidate' || role === 'picked') && !draft && (

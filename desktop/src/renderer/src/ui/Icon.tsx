@@ -1,5 +1,7 @@
 // 旧版のアイコン定義。意味は文章ではなく形で伝える。
 const glyphs = {
+  settings:
+    'M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
   check: 'M4 12l5 5L20 6',
   cancel: 'M6 6l12 12M18 6L6 18',
   links: 'M4 5h3c5 0 4 7 9 7h4M4 19h3c5 0 4-7 9-7',
@@ -14,6 +16,7 @@ const glyphs = {
   plus: 'M12 4v16M4 12h16',
   minus: 'M4 12h16',
   help: 'M9 8a3 3 0 1 1 5 2c-2 1-2 2-2 4m0 3v.1',
+  document: 'M5 2h9l5 5v15H5zM14 2v6h5M8 12h8m-8 4h8',
   copy: 'M8 8h11v11H8zM5 16V5h11'
 } as const
 

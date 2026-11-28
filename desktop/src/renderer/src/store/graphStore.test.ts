@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { GraphaitApi } from '../api/types'
+import type { GraphaitApi, GenerateOutput } from '../api/types'
 import { createGraphStore } from './graphStore'
 import type { GraphNode } from '../domain/node'
 import toolLoan from '../domain/fixtures/tool-loan.json'
@@ -185,17 +185,16 @@ function controllableApi(): {
   resolve: (output: string) => void
   reject: (message: string) => void
 } {
-  let settle: { resolve: (v: { output: string }) => void; reject: (e: Error) => void } | undefined
-  const generate = vi.fn(
-    () =>
-      new Promise<{ output: string }>((resolve, reject) => {
-        settle = { resolve, reject }
-      })
-  )
+  let settle: ReturnType<typeof Promise.withResolvers<GenerateOutput>> | undefined
+  const generate = vi.fn(() => {
+    settle = Promise.withResolvers<GenerateOutput>()
+    return settle.promise
+  })
   return {
     api: { generate, createArtifact: async () => ({ output: '' }) },
     generate,
-    resolve: (output) => settle?.resolve({ output }),
+    resolve: (output) =>
+      settle?.resolve({ output, checkpoint: { agent: 'codex', threadId: 'test', turnId: 'turn' } }),
     reject: (message) => settle?.reject(new Error(message))
   }
 }
@@ -307,7 +306,7 @@ describe('graphStore の生成', () => {
     store.getState().setDraftText(id, '  書き直した指示  ')
     store.getState().submitDraft(id)
     expect(store.getState().nodes.find((n) => n.id === id)?.instruction).toBe('書き直した指示')
-    expect(store.getState().draftTexts[id]).toBeUndefined()
+    expect(store.getState().pending).toContain(id)
     expect(fake.generate.mock.calls[0][0].instruction).toBe('書き直した指示')
   })
 
@@ -371,4 +370,55 @@ describe('graphStore のキー操作用の選択', () => {
     store.getState().clearSelection()
     expect(store.getState().selection).toBe(before)
   })
+})
+
+it('合流ノードの設計文書は対象を含む履歴から一度だけ作る', async () => {
+  const nodes = demo()
+  delete nodes[3].artifact
+  const createArtifact = vi.fn(async () => ({ output: '# 設計' }))
+  const store = createGraphStore(nodes, { generate: vi.fn(), createArtifact })
+  const first = store.getState().generateDocument(4)
+  await store.getState().generateDocument(4)
+  await first
+  store.getState().flip(4)
+  store.getState().flip(4)
+  expect(createArtifact).toHaveBeenCalledTimes(1)
+  expect(createArtifact).toHaveBeenCalledWith({
+    targetId: 4,
+    sourceIds: [4],
+    context: nodes.map(({ id, parents, instruction, output }) => ({
+      id,
+      parents,
+      instruction,
+      output
+    }))
+  })
+  expect(store.getState().nodes[3].artifact?.markdown).toBe('# 設計')
+})
+
+it('旧形式の再開地点を復元し、親の順序と省略前の履歴を生成実装に渡す', async () => {
+  const nodes = demo()
+  const parent = { threadId: 'origin', turnId: 'two' }
+  const other = { threadId: 'other', turnId: 'three' }
+  nodes[1].codex = parent
+  nodes[2].codex = other
+  const checkpoint = { agent: 'codex' as const, threadId: 'new', turnId: 'child' }
+  const generate = vi
+    .fn<GraphaitApi['generate']>()
+    .mockResolvedValue({ output: '回答', checkpoint })
+  const store = createGraphStore(nodes, { generate, createArtifact: vi.fn() })
+  const linear = store.getState().branch([2], '続き')
+  await store.getState().generate(linear)
+  expect(generate.mock.lastCall![0].sourceIds).toEqual([2])
+  expect(generate.mock.lastCall![0].context).toHaveLength(2)
+  expect(store.getState().nodes.at(-1)?.checkpoint).toEqual(checkpoint)
+  const merge = store.getState().branch([2, 3, 1], 'まとめ')
+  await store.getState().generate(merge)
+  const { context } = generate.mock.lastCall![0]
+  expect(context).toEqual([
+    expect.objectContaining({ id: 1 }),
+    expect.objectContaining({ id: 2, checkpoint: { agent: 'codex', ...parent } }),
+    expect.objectContaining({ id: 3, checkpoint: { agent: 'codex', ...other } }),
+    { mention: 1, instruction: nodes[0].instruction, output: nodes[0].output }
+  ])
 })

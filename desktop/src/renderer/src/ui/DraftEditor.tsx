@@ -1,12 +1,12 @@
 import type { GraphNode } from '../domain/node'
-import { useGraphStore } from '../store/graphStore'
+import { useGraphStore } from '../persistence'
 import { Icon } from './Icon'
 import { fieldClass } from './styles'
 
 // 回答のない下書きの指示を書き、送って回答を生成する。失敗したあとも、直して送り直せる。
 // 待機中も同じ形のまま入力だけを止め、カードの高さを変えない。
 export function DraftEditor({ node, busy }: { node: GraphNode; busy: boolean }): React.JSX.Element {
-  const text = useGraphStore((state) => state.draftTexts[node.id] ?? node.instruction)
+  const text = node.instruction
   const setDraftText = useGraphStore((state) => state.setDraftText)
   const submitDraft = useGraphStore((state) => state.submitDraft)
 
