@@ -7,6 +7,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 PORT = int(os.environ.get("PORT", 4371))
+BIND = os.environ.get("GRAPHAIT_BIND", "127.0.0.1")
+PEER = os.environ.get("GRAPHAIT_PEER")
+
+
+class GraphServer(ThreadingHTTPServer):
+    def verify_request(self, request, address):
+        return PEER is None or address[0] in {PEER, BIND}
+
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -27,7 +35,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write((ROOT / name).read_bytes())
 
     def do_POST(self):
-        if self.path != "/generate" or self.headers.get("Host") not in {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}:
+        if self.path != "/generate" or self.headers.get("Host") not in {f"localhost:{PORT}", f"127.0.0.1:{PORT}", f"{BIND}:{PORT}"}:
             return self.send_error(403)
         origin = self.headers.get("Origin")
         if origin and origin != "http://" + self.headers["Host"]:
@@ -60,4 +68,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    if BIND != "127.0.0.1" and not PEER:
+        raise SystemExit("Set GRAPHAIT_PEER to the client IP for remote access.")
+    GraphServer((BIND, PORT), Handler).serve_forever()

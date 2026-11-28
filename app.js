@@ -156,7 +156,7 @@ frameInput.placeholder='フレーム名';frameInput.setAttribute('aria-label','�
 frameForm.append(frameInput);nameFrame.append(frameForm);document.body.append(nameFrame);
 frameForm.onsubmit=e=>{
   e.preventDefault();
-  const frame=crypto.randomUUID();
+  const frame=Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(16).padStart(8,'0')).join('');
   for(const id of selected) Object.assign(byId(id),{frame,frameName:frameInput.value.trim()||'フレーム'});
   nameFrame.close();draw();save();
 };
@@ -1070,5 +1070,6 @@ if(needsLayout) {
 }
 draw();
 if(historyGraph && nodes.length) {
-  dx=24;dy=24;view();reveal(nodes[0]);
+  zoom=Math.min(1,(field.clientWidth-32)/widthOf(nodes[0]));
+  dx=16;dy=16;view();reveal(nodes[0]);
 } else fit();
