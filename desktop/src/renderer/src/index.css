@@ -1,6 +1,43 @@
 @import 'tailwindcss';
 @plugin '@tailwindcss/typography';
 
+/* 旧版の配色。Blender のノードエディターに倣った暗い面を基調にし、操作の色は橙と薄紫に絞る。 */
+@theme {
+  --color-canvas: #212326;
+  --color-chrome: #2a2c30;
+  --color-chrome-line: #141517;
+  --color-card: #303236;
+  --color-card-line: #111215;
+  --color-bar: #485763;
+  --color-bar-draft: #70553e;
+  --color-field: #25272a;
+  --color-field-line: #55575d;
+  --color-divider: #44474c;
+  --color-ink: #e3e4e6;
+  --color-ink-response: #e9e9ed;
+  --color-ink-question: #bac1c9;
+  --color-ink-muted: #aaaeb5;
+  --color-accent: #e4a779;
+  --color-accent-strong: #f6aa70;
+  --color-accent-hover: #f0bb91;
+  --color-wire: #b6a0cb;
+  --color-wire-hot: #e2bdf6;
+  --color-socket: #bea4d3;
+  --color-socket-ring: #25232a;
+  --color-pick: #c7a9e1;
+  --color-source: #ae96bf;
+  --color-select: #e9a25e;
+  --color-select-active: #f8c793;
+  --color-error: #ffc299;
+  --color-button: #393c41;
+  --color-button-line: #51545a;
+  --color-button-hover: #4a4d54;
+  --color-link: #accff8;
+  --color-code: #232529;
+  --color-code-line: #4a4d53;
+  --color-code-bar: #2b2d32;
+}
+
 @layer base {
   html,
   body,
@@ -9,23 +46,62 @@
     margin: 0;
   }
 
+  html {
+    color-scheme: dark;
+  }
+
   body {
-    font-family:
-      ui-sans-serif,
+    font:
+      14px/1.5 ui-sans-serif,
       system-ui,
       -apple-system,
       'Hiragino Sans',
       'Yu Gothic UI',
       'Noto Sans JP',
       sans-serif;
-    background: #f4f4f5;
-    color: #18181b;
+    background: var(--color-canvas);
+    color: var(--color-ink);
   }
 
-  @media (prefers-color-scheme: dark) {
-    body {
-      background: #131316;
-      color: #e4e4e7;
-    }
+  button:not(:disabled) {
+    cursor: pointer;
   }
+}
+
+/* Typography プラグインの既定色は utilities 層にあるため、層の外で上書きする。 */
+.prose.prose-graphait {
+  --tw-prose-body: #e9e9ed;
+  --tw-prose-headings: #e9e9ed;
+  --tw-prose-bold: #e9e9ed;
+  --tw-prose-links: var(--color-link);
+  --tw-prose-counters: #c3adcf;
+  --tw-prose-bullets: #c3adcf;
+  --tw-prose-hr: #4c5055;
+  --tw-prose-quotes: #cbd0d7;
+  --tw-prose-quote-borders: #9384a3;
+  --tw-prose-captions: var(--color-ink-muted);
+  --tw-prose-code: #ecdcf4;
+  --tw-prose-th-borders: #474b50;
+  --tw-prose-td-borders: #474b50;
+}
+
+.prose.prose-graphait :where(p, li) > code {
+  background: #424149;
+  border-radius: 4px;
+  padding: 0.12em 0.32em;
+  font-size: 0.88em;
+  font-weight: 400;
+}
+
+.prose.prose-graphait th {
+  background: #393d43;
+}
+
+/* React Flow の既定（明暗に追従する値）を、旧版の暗い配色に固定する。 */
+html .react-flow {
+  --xy-edge-stroke-default: var(--color-wire);
+  --xy-edge-stroke-width-default: 3;
+  --xy-background-color-default: var(--color-canvas);
+  --xy-attribution-background-color-default: transparent;
+  --xy-attribution-color-default: var(--color-ink-muted);
 }
