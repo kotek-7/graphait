@@ -29,6 +29,7 @@ export function EnlargedView(): React.JSX.Element {
   return (
     <dialog
       ref={dialog}
+      data-reader
       className="m-auto max-h-[80dvh] w-[min(860px,86vw)] overflow-auto rounded-lg border border-[#797d84] bg-card p-0 text-ink backdrop:bg-[#13141880]"
       onClose={() => enlarge(null)}
       onClick={(event) => {

@@ -13,6 +13,7 @@ const glyphs = {
   fit: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 8h8v8H8z',
   plus: 'M12 4v16M4 12h16',
   minus: 'M4 12h16',
+  help: 'M9 8a3 3 0 1 1 5 2c-2 1-2 2-2 4m0 3v.1',
   copy: 'M8 8h11v11H8zM5 16V5h11'
 } as const
 

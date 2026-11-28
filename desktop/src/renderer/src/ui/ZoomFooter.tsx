@@ -1,4 +1,5 @@
 import { useReactFlow, useViewport } from '@xyflow/react'
+import { useGuideStore } from '../commands/guideStore'
 import { Icon } from './Icon'
 import { buttonClass } from './styles'
 
@@ -7,9 +8,20 @@ export function ZoomFooter(): React.JSX.Element {
   const { zoomTo, fitView } = useReactFlow()
   const { zoom } = useViewport()
   const small = `size-[27px] p-0 ${buttonClass}`
+  const toggleGuide = useGuideStore((state) => state.toggle)
 
   return (
     <footer className="flex h-[38px] shrink-0 items-center gap-5 bg-chrome px-5 text-xs text-ink-muted">
+      <button
+        type="button"
+        title="キーの一覧"
+        aria-label="キーの一覧"
+        aria-haspopup="dialog"
+        className={small}
+        onClick={toggleGuide}
+      >
+        <Icon name="help" className="size-3.5" />
+      </button>
       <div className="ml-auto flex items-center gap-2">
         <button
           type="button"

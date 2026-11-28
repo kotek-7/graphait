@@ -24,7 +24,6 @@ export function MergeBar(): React.JSX.Element | null {
           type="button"
           title="選んだ回答を引き継ぐ"
           aria-label="選んだ回答を引き継ぐ"
-          autoFocus
           className="grid size-8 place-items-center rounded-full bg-accent text-[#211a14] hover:bg-accent-hover"
           onClick={confirmMerge}
         >
