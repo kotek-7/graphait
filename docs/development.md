@@ -1,10 +1,17 @@
 # 開発者ガイド
 
-Graphait のデスクトップアプリは `desktop/` にあります。Electron、React、TypeScript、Tailwind CSS を使っています。以下のコマンドはリポジトリのルートで実行してください。
+Graphait のデスクトップアプリは `desktop/` にあります。Electron、React、TypeScript、Tailwind CSS を使っています。
 
 ## 手元で起動する
 
-Git、Make、[mise](https://mise.jdx.dev/) を用意します。macOS では Homebrew の `brew install mise` で mise をインストールできます。
+Git、Make、[mise](https://mise.jdx.dev/) を用意します。macOS では Homebrew の `brew install mise` で mise をインストールできます。初めて手元にコードを用意するときは、次のコマンドでリポジトリを取得してください。
+
+```sh
+git clone https://github.com/kotek-7/graphait.git
+cd graphait
+```
+
+リポジトリのルートで依存パッケージをインストールし、アプリを起動します。
 
 ```sh
 make setup
