@@ -11,3 +11,8 @@
 .enlarged .copy{max-height:none}
 .enlarged textarea{min-height:160px}
 .enlarged .socket{display:none}
+
+.follow-up{width:100%;margin-top:12px;padding:8px 10px;border:1px solid #55575d;border-radius:4px;background:#25272a;color:inherit;font:inherit}
+.follow-up::placeholder{color:#aeb2b9}
+.follow-up:focus-visible{outline:1px solid #e4a779}
+.follow-up:disabled{opacity:.55}

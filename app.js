@@ -94,6 +94,35 @@ function setExpandLabel(button,open) {
   button.setAttribute('aria-label',button.title);
   button.setAttribute('aria-expanded',String(open));
 }
+async function generate(n) {
+  pending.add(n.id); render(n);
+  try {
+    const response=await fetch('/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({instruction:n.instruction,context:context(n)})});
+    const data=await response.json();
+    if(!response.ok) throw Error(data.error);
+    n.output=data.output; save();
+  } catch(error) { n.error=error.message; }
+  finally { pending.delete(n.id); render(n); delete n.error; }
+}
+function followUp(n) {
+  const box=element('input','follow-up');
+  box.type='text';
+  box.setAttribute('aria-label','ノード #'+n.id+' からの次の指示');
+  box.disabled=!n.output;
+  box.placeholder=box.disabled?'回答後に次の指示を入力':'次の指示を入力　↵';
+  box.enterKeyHint='send';
+  box.onkeydown=e=>{
+    if(e.key!=='Enter' || e.isComposing || e.keyCode===229 || e.repeat) return;
+    e.preventDefault();
+    const instruction=box.value.trim();
+    if(!instruction) return;
+    box.value='';
+    if(enlarged.open) enlarged.close();
+    const child=branch(n,null,instruction);
+    generate(child);
+  };
+  return box;
+}
 function render(n) {
   const done=Boolean(n.output), busy=pending.has(n.id);
   const card=element('article','card'+(done?'':' draft'));
@@ -127,14 +156,7 @@ function render(n) {
     run.disabled=busy;
     run.onclick=async()=>{
       if(!input.value.trim()) return input.focus();
-      pending.add(n.id); render(n);
-      try {
-        const response=await fetch('/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({instruction:n.instruction,context:context(n)})});
-        const data=await response.json();
-        if(!response.ok) throw Error(data.error);
-        n.output=data.output; save();
-      } catch(error) { n.error=error.message; }
-      finally { pending.delete(n.id); render(n); delete n.error; }
+      await generate(n);
     };
     inside.append(input,run);
     if(n.error) inside.append(element('p','error',n.error));
@@ -151,7 +173,7 @@ function render(n) {
       details.append(cut);
     }
   }
-  inside.append(details); card.append(bar,inside);
+  inside.append(details,followUp(n)); card.append(bar,inside);
   if(!done || n.parents.length) {
     const socket=element('button','socket input'); socket.title='接続元の入力'; socket.dataset.target=n.id;
     card.append(socket);
@@ -165,20 +187,21 @@ function render(n) {
   const old=document.getElementById(card.id);
   if(old) old.replaceWith(card); else cards.append(card);
 }
-function add(x,y,parents=[]) {
-  const n={id:Math.max(...nodes.map(n=>n.id))+1,x,y,parents,instruction:'',output:''};
+function add(x,y,parents=[],instruction='') {
+  const n={id:Math.max(...nodes.map(n=>n.id))+1,x,y,parents,instruction,output:''};
   nodes.push(n); save(); render(n);draw();
   document.querySelector('#n'+n.id+' textarea').focus({preventScroll:true});
   return n;
 }
-function branch(n,otherParent) {
+function branch(n,otherParent,instruction='') {
   const parents=otherParent?[n.id,otherParent.id]:[n.id];
   const x=Math.max(n.x,otherParent?.x??n.x)+388;
   let y=otherParent?(n.y+otherParent.y)/2:n.y;
   for(const other of nodes.filter(o=>Math.abs(o.x-x)<310).sort((a,b)=>a.y-b.y)) {
     if(y+230>other.y) y=Math.max(y,other.y+document.getElementById('n'+other.id).offsetHeight+35);
   }
-  add(x,y,parents);fit();
+  const child=add(x,y,parents,instruction);fit();
+  return child;
 }
 function start(e,action) {
   if(gesture) return;
