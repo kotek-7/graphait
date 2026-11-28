@@ -1,5 +1,6 @@
 import type { GraphNode } from '../domain/node'
 import { useGraphStore } from '../persistence'
+import { DocumentButton } from './DocumentControls'
 import { Icon } from './Icon'
 import { buttonClass, fieldClass } from './styles'
 
@@ -63,6 +64,7 @@ export function FollowUp({
           <Icon name="pickSources" />
         </button>
       )}
+      {!disabled && <DocumentButton node={node} />}
     </div>
   )
 }

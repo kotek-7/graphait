@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useGraphStore } from '../persistence'
 import { Answer } from './Answer'
+import { DocumentFace } from './DocumentControls'
 import { FollowUp } from './FollowUp'
 import { Icon } from './Icon'
 import { ghostButtonClass } from './styles'
@@ -36,12 +37,15 @@ export function EnlargedView(): React.JSX.Element {
       }}
     >
       {node && (
-        <div>
-          <header className="sticky top-0 z-10 flex items-center gap-2 bg-bar px-2.5 py-1.5">
+        <div data-document-node>
+          <header
+            className={`sticky top-0 z-10 flex items-center gap-2 px-2.5 py-1.5 ${flipped ? 'bg-[#635443]' : 'bg-bar'}`}
+          >
             <Icon name="prompt" className="size-3.5 text-[#d2dce4]" />
             <small className="font-mono text-[11px] tracking-[0.08em] text-[#dedfe0] tabular-nums">
               #{String(node.id).padStart(2, '0')}
             </small>
+            {flipped && <span className="text-xs text-[#f0d4ac]">設計文書</span>}
             <button
               type="button"
               title="グラフに戻る"
@@ -53,14 +57,17 @@ export function EnlargedView(): React.JSX.Element {
             </button>
           </header>
           <div className="flex flex-col gap-3 p-[clamp(16px,3vw,36px)]">
-            <p className="border-b border-divider pb-2.5 text-[0.87em] leading-[1.55] font-medium whitespace-pre-wrap text-ink-question">
-              {node.instruction}
-            </p>
-            <Answer
-              source={flipped && node.artifact ? node.artifact.markdown : node.output}
-              label={flipped ? '設計文書' : 'AI の回答'}
-            />
-            {!flipped && <FollowUp node={node} onSent={() => enlarge(null)} />}
+            {flipped ? (
+              <DocumentFace node={node} />
+            ) : (
+              <>
+                <p className="border-b border-divider pb-2.5 text-[0.87em] leading-[1.55] font-medium whitespace-pre-wrap text-ink-question">
+                  {node.instruction}
+                </p>
+                <Answer source={node.output} label="AI の回答" />
+                <FollowUp node={node} onSent={() => enlarge(null)} />
+              </>
+            )}
           </div>
         </div>
       )}
