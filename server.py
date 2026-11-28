@@ -20,7 +20,7 @@ class GraphServer(ThreadingHTTPServer):
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         files = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
-        for asset in ("answer.js", "vendor/markdown-it-15.0.3/markdown-it.mjs"):
+        for asset in ("artifact.js", "answer.js", "vendor/markdown-it-15.0.3/markdown-it.mjs"):
             files["/" + asset] = (asset, "text/javascript")
         if self.path == "/?history=1":
             self.path = "/"
@@ -35,7 +35,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write((ROOT / name).read_bytes())
 
     def do_POST(self):
-        if self.path != "/generate" or self.headers.get("Host") not in {f"localhost:{PORT}", f"127.0.0.1:{PORT}", f"{BIND}:{PORT}"}:
+        if self.path not in {"/generate", "/artifact"} or self.headers.get("Host") not in {f"localhost:{PORT}", f"127.0.0.1:{PORT}", f"{BIND}:{PORT}"}:
             return self.send_error(403)
         origin = self.headers.get("Origin")
         if origin and origin != "http://" + self.headers["Host"]:
@@ -49,7 +49,12 @@ class Handler(BaseHTTPRequestHandler):
             parents = data["context"]
             if not isinstance(prompt, str) or not prompt.strip() or not isinstance(parents, list):
                 raise ValueError
-            question = "あなたは設計相談の相手です。ツールを使わず、次の指示に日本語で簡潔に回答してください。context は参照用の過去の指示と回答です。\n" + json.dumps({"context": parents, "instruction": prompt}, ensure_ascii=False)
+            guidance = "あなたは設計相談の相手です。ツールを使わず、次の指示に日本語で簡潔に回答してください。context は参照用の過去の指示と回答です。"
+            if self.path == "/artifact":
+                guidance = ("context は親から子の順に並んだ指示と回答です。最後が対象ノードです。"
+                            "parents は参照元の ID です。各枝の決定を反映し、後の修正を優先してください。"
+                            "ツールを使わず、instruction に沿った成果物そのものを Markdown で返してください。")
+            question = guidance + "\n" + json.dumps({"context": parents, "instruction": prompt}, ensure_ascii=False)
             with tempfile.TemporaryDirectory() as directory:
                 answer = Path(directory) / "answer"
                 subprocess.run(["codex", "exec", "--ignore-user-config", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", "-o", str(answer), "-"], cwd=directory, input=question, text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=150)

@@ -1,3 +1,4 @@
+import {createArtifactReader} from './artifact.js';
 import {renderAnswer} from './answer.js';
 
 const $ = selector => document.querySelector(selector);
@@ -42,11 +43,11 @@ const undo=[],redo=[];
 function save() {
   const next=JSON.stringify(nodes);
   if(next===saved) return;
+  localStorage.setItem(key,next);
   undo.push(saved);
   if(undo.length>60) undo.shift();
   redo.length=0;
   saved=next;
-  localStorage.setItem(key,next);
 }
 function removeCard(id) {
   const card=document.getElementById('n'+id);
@@ -235,6 +236,7 @@ function element(tag,cls,content) {
   return el;
 }
 const glyphs={
+  document:'M5 3h9l5 5v13H5z M14 3v6h5 M8 13h8 M8 17h6',
   prompt:'M3 4h18v12H9l-6 5z',
   answer:'M4 6h16M4 12h16M4 18h10',
   links:'M4 5h3c5 0 4 7 9 7h4M4 19h3c5 0 4-7 9-7',
@@ -266,6 +268,15 @@ function context(n) {
     const {instruction,output}=byId(id);
     return {instruction,output};
   });
+}
+const artifacts=createArtifactReader(byId,n=>{
+  save();
+  const button=document.querySelector('#n'+n.id+' .artifact-button');
+  if(button) setArtifactLabel(button,n);
+});
+function setArtifactLabel(button,n) {
+  labelIcon(button,'document',n.artifact?'成果物を開く':'成果物を作成');
+  button.classList.toggle('ready',Boolean(n.artifact));
 }
 const pending=new Set();
 const enlarged=element('dialog','enlarged');
@@ -424,6 +435,12 @@ function render(n) {
   count.setAttribute('aria-label','参照する回答は'+n.parents.length+'件');
   count.append(icon('links'),String(n.parents.length));
   bottom.append(count,followUp(n));
+  if(done) {
+    const button=element('button','artifact-button');
+    setArtifactLabel(button,n);
+    button.onclick=()=>artifacts.show(n);
+    bottom.append(button);
+  }
   inside.append(bottom); card.append(bar,inside);
   if(!done || n.parents.length) {
     const socket=element('button','socket input'); socket.title='このノードが参照する回答'; socket.dataset.target=n.id;
@@ -666,7 +683,7 @@ function duplicateSelection(keepInputs=false) {
 }
 const clipboardType='application/x-graphait-selection';
 function editingText(target) {
-  return enlarged.open||finder.open||target.closest('input,textarea,[contenteditable=true]')||!window.getSelection().isCollapsed;
+  return artifacts.open||enlarged.open||finder.open||target.closest('input,textarea,[contenteditable=true]')||!window.getSelection().isCollapsed;
 }
 document.addEventListener('copy',e=>{
   if(gesture||editingText(e.target)||!selected.size) return;
@@ -1034,7 +1051,7 @@ document.addEventListener('keydown',e=>{
     gesture.ctrl=e.ctrlKey;gesture.precise=e.shiftKey;
     transformKey(e);return;
   }
-  if(nameFrame.open||finder.open||enlarged.open||gesture||e.isComposing||e.target.closest('input,textarea,select,.response,[contenteditable=true]')) return;
+  if(artifacts.open||nameFrame.open||finder.open||enlarged.open||gesture||e.isComposing||e.target.closest('input,textarea,select,.response,[contenteditable=true]')) return;
   if(e.ctrlKey||e.metaKey) {
     if(e.code==='KeyZ') {e.preventDefault();if(e.shiftKey) restore(redo,undo);else restore(undo,redo);}
     if(e.code==='KeyD'&&e.shiftKey) {e.preventDefault();duplicateSelection(true);}
