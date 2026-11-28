@@ -1,7 +1,8 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { beforeAll, afterAll, afterEach, expect, it, vi } from 'vitest'
+import { AppServer } from './appServer'
 import { closeCodex, runCodex } from './codex'
 
 let bin: string
@@ -24,8 +25,20 @@ require('node:readline').createInterface({ input:process.stdin }).on('line', lin
   if (method === 'thread/turns/list') result = {data:threads.get(p.threadId).slice(-1)}
   if (method === 'thread/items/list') result = {data:[{item:{type:'commandExecution',aggregatedOutput:'tool-result'}}],nextCursor:null}
   if (method === 'thread/inject_items') threads.get(p.threadId).push({injected:p.items})
+  if (method === 'turn/interrupt' && process.env.GRAPHAIT_TEST_LOG) require('node:fs').appendFileSync(process.env.GRAPHAIT_TEST_LOG, JSON.stringify(p)+'\\n')
   if (method === 'turn/start') {
     const prompt = p.input[0].text
+    if (prompt === 'hold') {
+      const fs = require('node:fs')
+      const log = process.env.GRAPHAIT_TEST_LOG
+      fs.writeFileSync(log+'.started','sent')
+      const timer = setInterval(() => {
+        if (!fs.existsSync(log+'.release')) return
+        clearInterval(timer)
+        reply({id,result:{turn:{id:'late-id'}}})
+      },5)
+      return
+    }
     if (prompt === 'exit') process.exit(1)
     const turns = threads.get(p.threadId)
     const turn = {id:'t'+turns.length,status:'completed',prompt}
@@ -97,4 +110,26 @@ it('応答を待ち続けるターンを打ち切る', async () => {
   await expect(
     runCodex({ context: [], instruction: 'wait' }, 'answer', undefined, 300)
   ).rejects.toThrow('タイムアウト')
+})
+
+it('開始応答を待つ間に中断しても、遅れて届いたターンだけを停止する', async () => {
+  const log = join(bin, 'interrupt-log')
+  vi.stubEnv('GRAPHAIT_TEST_LOG', log)
+  const client = new AppServer()
+  try {
+    await client.ready
+    const controller = new AbortController()
+    const turn = client.turn('original', 'hold', controller.signal)
+    await vi.waitFor(async () => expect(await readFile(log + '.started', 'utf8')).toBe('sent'))
+    controller.abort(new Error('cancelled'))
+    await expect(turn).rejects.toThrow('cancelled')
+    await writeFile(log + '.release', '')
+    await vi.waitFor(async () =>
+      expect((await readFile(log, 'utf8')).trim()).toBe(
+        JSON.stringify({ threadId: 'original', turnId: 'late-id' })
+      )
+    )
+  } finally {
+    client.close()
+  }
 })
