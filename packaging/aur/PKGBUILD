@@ -1,21 +1,24 @@
 pkgname=graphait-bin
-pkgver=0.4.0
+pkgver=0.4.1
 pkgrel=1
 pkgdesc='Graph-based workspace for coding agents'
 arch=('x86_64' 'aarch64')
 url='https://github.com/kotek-7/graphait'
-license=('custom')
+license=('MIT')
 depends=('gtk3' 'libnotify' 'nss' 'libxss' 'libxtst' 'xdg-utils' 'at-spi2-core' 'util-linux-libs' 'libsecret' 'alsa-lib' 'mesa' 'libxkbcommon')
 provides=('graphait')
 conflicts=('graphait')
 options=('!strip')
 source_x86_64=("$url/releases/download/v$pkgver/graphait_${pkgver}_amd64.deb")
 source_aarch64=("$url/releases/download/v$pkgver/graphait_${pkgver}_arm64.deb")
-sha256sums_x86_64=('7d572767ff79e34c3c8027cd3515f2739697b9e860a4e54fe9cbe471f3da8747')
-sha256sums_aarch64=('4d317cd454a9ecb1927a0c002f9182bb06d66f3d6b61fbf877e26528043ea750')
+sha256sums_x86_64=('23f35bb7c9c55bfa13b52332061df4c7f1e902102301be8f7419aa8feecf3ba4')
+sha256sums_aarch64=('9b50b1aecb08d047826c3a90bb92809c5c8bf8060598963f50fac0c49395d0c5')
 
 package() {
     bsdtar -xf data.tar.xz -C "$pkgdir" ./opt ./usr/share/applications ./usr/share/icons
+    if [[ -f "$pkgdir/opt/Graphait/resources/LICENSE.graphait" ]]; then
+        install -Dm644 "$pkgdir/opt/Graphait/resources/LICENSE.graphait" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    fi
     install -d "$pkgdir/usr/bin"
     ln -s /opt/Graphait/graphait "$pkgdir/usr/bin/graphait"
 }
