@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 248" role="img" aria-labelledby="title desc">
+  <title id="title">Graphait</title>
+  <desc id="desc">ひとつの吹き出しから二つの枝が伸び、もう一度つながる会話グラフ。</desc>
+  <defs>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="1.5" fill="#c0b5f1"/>
+    </pattern>
+  </defs>
+  <rect width="960" height="248" rx="28" fill="#f1edff"/>
+  <rect x="520" width="440" height="248" rx="28" fill="url(#dots)"/>
+  <path d="M44 61l5-14 5 14 14 5-14 5-5 14-5-14-14-5z" fill="#6847dc"/>
+  <text x="70" y="152" font-family="DejaVu Sans,Arial,sans-serif" font-size="96" font-weight="bold" letter-spacing="-6" fill="#332064">Graphait</text>
+  <g fill="none" stroke="#6544c9" stroke-width="6" stroke-linecap="round">
+    <path d="M750 60C750 94 643 75 643 115M750 60C750 94 844 75 844 115"/>
+    <path d="M643 139C643 176 750 153 750 191M844 139C844 176 750 153 750 191"/>
+  </g>
+  <g stroke="#443065" stroke-width="3" stroke-linejoin="round">
+    <rect x="702" y="19" width="96" height="44" rx="18" fill="#7655e9"/>
+    <path d="M600 98h79a12 12 0 0112 12v24a12 12 0 01-12 12h-48l-15 12v-12h-16a12 12 0 01-12-12v-24a12 12 0 0112-12z" fill="#ffb994"/>
+    <path d="M811 98h66a14 14 0 0114 14v20a14 14 0 01-14 14h-9v10l-16-10h-41a14 14 0 01-14-14v-20a14 14 0 0114-14z" fill="#9ae2d3"/>
+    <rect x="694" y="184" width="112" height="45" rx="16" fill="#7655e9"/>
+  </g>
+  <g fill="none" stroke-linecap="round" stroke-width="5">
+    <path d="M731 41h38M724 206h52" stroke="white"/>
+    <path d="M611 118h48m-48 12h27M818 118h46m-46 12h25" stroke="#443065"/>
+  </g>
+</svg>
