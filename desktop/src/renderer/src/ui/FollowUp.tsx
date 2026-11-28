@@ -2,12 +2,12 @@ import type { GraphNode } from '../domain/node'
 import { useGraphStore } from '../store/graphStore'
 import { Icon } from './Icon'
 
-// 回答の下に次の指示を書き、Enter で子ノードを足す。回答が届くまでは入力できない。
+// 回答の下に次の指示を書き、Enter で子ノードを足して回答を生成する。回答が届くまでは入力できない。
 // 選択ボタンは、ほかの回答も参照元に選んで子を作る（合流）。入力中の指示は合流の確定まで残る。
 export function FollowUp({ node }: { node: GraphNode }): React.JSX.Element {
   const text = useGraphStore((state) => state.followUps[node.id] ?? '')
   const setFollowUp = useGraphStore((state) => state.setFollowUp)
-  const branch = useGraphStore((state) => state.branch)
+  const send = useGraphStore((state) => state.send)
   const startMerge = useGraphStore((state) => state.startMerge)
   const disabled = !node.output
 
@@ -29,7 +29,7 @@ export function FollowUp({ node }: { node: GraphNode }): React.JSX.Element {
           const instruction = text.trim()
           if (!instruction) return
           setFollowUp(node.id, '')
-          branch([node.id], instruction)
+          send([node.id], instruction)
         }}
       />
       {!disabled && (
