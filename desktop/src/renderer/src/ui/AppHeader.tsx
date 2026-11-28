@@ -1,3 +1,5 @@
+import { AgentSettings } from './AgentSettings'
+
 // 上部の帯。製品名と、いま開いている Space の名前。
 export function AppHeader({ spaceName }: { spaceName: string }): React.JSX.Element {
   return (
@@ -9,6 +11,7 @@ export function AppHeader({ spaceName }: { spaceName: string }): React.JSX.Eleme
         /
       </span>
       <span>{spaceName}</span>
+      <AgentSettings />
     </header>
   )
 }

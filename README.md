@@ -31,14 +31,14 @@ make dev
 | `make lint` | Lint を実行する |
 | `make format` | コードを整形する |
 
-現在のデモには Space が一つあり、起動時に生成エージェントを選びます。既定は Codex です。利用する CLI を端末にインストールして認証してください。
+右上の設定で、生成エージェントを Codex または Claude Code から選べます。初期値は Codex です。最初の生成前はその場で切り替わり、生成済みの Space では次回起動時に反映されます。利用する CLI を端末にインストールして認証してください。
 
 | エージェント | 開発版の起動 | 動作確認版 |
 | --- | --- | --- |
 | Codex | `make dev` | Codex CLI 0.171.0 |
 | Claude Code | `GRAPHAIT_AGENT=claude make dev` | Claude Code 2.1.331、Claude Agent SDK 0.3.331 |
 
-配布版も起動時に同じ環境変数を読みます。Claude Code が PATH にない場合は `GRAPHAIT_CLAUDE_PATH` に実行ファイルの絶対パスを指定できます。
+起動時に `GRAPHAIT_AGENT` を指定すると、保存した設定より環境変数が優先されます。Claude Code が PATH にない場合は `GRAPHAIT_CLAUDE_PATH` に実行ファイルの絶対パスを指定できます。
 
 ## 会話の進め方
 

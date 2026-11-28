@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
+import type { SettingsApi } from './settings'
 import type { GraphaitApi, GenerateOutput } from '../renderer/src/api/types'
 
 async function request(channel: string, input: unknown): Promise<GenerateOutput> {
@@ -13,3 +14,9 @@ const api: GraphaitApi = {
 }
 
 contextBridge.exposeInMainWorld('api', api)
+
+const settings: SettingsApi = {
+  get: () => ipcRenderer.invoke('settings:get'),
+  set: (agent) => ipcRenderer.invoke('settings:set', agent)
+}
+contextBridge.exposeInMainWorld('settings', settings)

@@ -1,4 +1,6 @@
 import { app, shell, BrowserWindow, ipcMain } from 'electron'
+import { loadAgentSettings } from './agentSettings'
+import type { AgentName } from '../preload/settings'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { closeCodex, codexAgent } from './codex'
@@ -51,29 +53,57 @@ app.whenReady().then(async () => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  const selected = process.env.GRAPHAIT_AGENT ?? 'codex'
-  if (selected !== 'codex' && selected !== 'claude')
-    throw new Error('GRAPHAIT_AGENT には codex または claude を指定してください。')
-  const agent = selected === 'claude' ? (await import('./claude')).claudeAgent : codexAgent
+  const settings = loadAgentSettings(
+    join(app.getPath('userData'), 'agent-settings.json'),
+    process.env.GRAPHAIT_AGENT
+  )
+  const bound = new WeakMap<
+    Electron.WebContents,
+    { agent: AgentName; pending: number; generated: boolean }
+  >()
+  function fromApp(event: Electron.IpcMainInvokeEvent): boolean {
+    return (
+      !!BrowserWindow.fromWebContents(event.sender) && event.senderFrame === event.sender.mainFrame
+    )
+  }
+  ipcMain.handle('settings:get', (event) => {
+    if (!fromApp(event)) throw new Error('設定を読み込めません。')
+    return settings.get(bound.get(event.sender)?.agent)
+  })
+  ipcMain.handle('settings:set', (event, value) => {
+    if (!fromApp(event)) throw new Error('設定を変更できません。')
+    settings.set(value)
+    return settings.get(bound.get(event.sender)?.agent)
+  })
   for (const [channel, kind] of [
     ['graphait:generate', 'generate'],
     ['graphait:document', 'createArtifact']
   ] as const) {
     ipcMain.handle(channel, async (event, input) => {
-      if (
-        !BrowserWindow.fromWebContents(event.sender) ||
-        event.senderFrame !== event.sender.mainFrame
-      ) {
+      if (!fromApp(event)) {
         return { error: 'この画面から生成を開始できません。' }
       }
       const controller = new AbortController()
       const cancel = (): void => controller.abort()
       event.sender.once('destroyed', cancel)
+      const binding = bound.get(event.sender) ?? {
+        agent: settings.get().active,
+        pending: 0,
+        generated: false
+      }
+      bound.set(event.sender, binding)
+      binding.pending++
       try {
-        return await agent[kind](input, controller.signal)
+        const agent =
+          binding.agent === 'claude' ? (await import('./claude')).claudeAgent : codexAgent
+        const result = await agent[kind](input, controller.signal)
+        binding.generated = true
+        return result
       } catch (error) {
         return { error: error instanceof Error ? error.message : '生成できませんでした。' }
       } finally {
+        binding.pending--
+        if (!binding.generated && !binding.pending) bound.delete(event.sender)
         event.sender.removeListener('destroyed', cancel)
       }
     })
