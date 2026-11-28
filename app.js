@@ -419,6 +419,7 @@ function render(n) {
   setExpandLabel(expand,enlarged.querySelector('.card')?.id===card.id);
   expand.onclick=()=>{
     if(enlarged.open) return enlarged.close();
+    enlarged.style.setProperty('--graph-zoom',zoom);
     enlarged.append(card);
     enlarged.setAttribute('aria-label','ノード #'+n.id);
     setExpandLabel(expand,true);
