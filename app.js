@@ -186,6 +186,29 @@ function setExpandLabel(button,open) {
   labelIcon(button,open?'collapse':'expand',open?'グラフに戻る':'ノードを拡大');
   button.setAttribute('aria-expanded',String(open));
 }
+function updatePreview(content) {
+  const clipped=[content,...content.querySelectorAll('pre,.table-scroll')].some(
+    el=>el.scrollHeight>el.clientHeight || el.scrollWidth>el.clientWidth
+  );
+  content.nextElementSibling.hidden=!clipped;
+}
+const previewSizes=new ResizeObserver(entries=>{
+  for(const {target} of entries) if(cards.contains(target)) updatePreview(target);
+});
+document.fonts.addEventListener('loadingdone',()=>{
+  cards.querySelectorAll('.reading-preview>.copy').forEach(updatePreview);
+});
+function readingPreview(content,expand,label) {
+  const frame=element('div','reading-preview');
+  const more=element('button','preview-more');
+  labelIcon(more,'expand',label);
+  more.hidden=true;
+  more.setAttribute('aria-haspopup','dialog');
+  more.onclick=()=>expand.click();
+  frame.append(content,more);
+  previewSizes.observe(content);
+  return frame;
+}
 async function generate(n) {
   pending.add(n.id); render(n);draw();
   try {
@@ -267,7 +290,10 @@ function render(n) {
   const inside=element('div','inside');
 
   if(done) {
-    inside.append(element('p','copy question',n.instruction),renderAnswer(n.output));
+    inside.append(
+      readingPreview(element('p','copy question',n.instruction),expand,'指示の全文を表示'),
+      readingPreview(renderAnswer(n.output),expand,'回答の全文を表示')
+    );
   } else {
     const input=element('textarea','');
     input.placeholder='この文脈で考えたいこと…';
@@ -304,7 +330,10 @@ function render(n) {
     card.append(socket);
   }
   const old=document.getElementById(card.id);
-  if(old) old.replaceWith(card); else cards.append(card);
+  if(old) {
+    old.querySelectorAll('.reading-preview>.copy').forEach(el=>previewSizes.unobserve(el));
+    old.replaceWith(card);
+  } else cards.append(card);
   paintSelection();
 }
 function add(x,y,parents=[],instruction='') {

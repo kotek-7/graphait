@@ -86,3 +86,7 @@ header button,#fit{display:grid;place-items:center;min-height:27px}
 #cards textarea{field-sizing:content;overflow:hidden;resize:none}
 .enlarged .response :where(p,ul,ol,blockquote){max-width:78ch}
 @media(max-width:680px){.enlarged{width:100vw;height:100dvh;border:0;border-radius:0}}
+
+.reading-preview{position:relative}
+.preview-more{position:absolute;right:0;bottom:0;display:grid;place-items:center;width:34px;height:32px;padding:0;border-radius:6px;color:#f4f1fa;background:#44434b;box-shadow:0 0 8px 4px #303236}
+.preview-more[hidden],.enlarged .preview-more{display:none}
