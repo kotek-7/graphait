@@ -380,8 +380,7 @@ it('合流ノードの設計文書は対象を含む履歴から一度だけ作�
   const first = store.getState().generateDocument(4)
   await store.getState().generateDocument(4)
   await first
-  store.getState().flip(4)
-  store.getState().flip(4)
+  await store.getState().generateDocument(4)
   expect(createArtifact).toHaveBeenCalledTimes(1)
   expect(createArtifact).toHaveBeenCalledWith({
     targetId: 4,

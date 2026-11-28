@@ -24,14 +24,15 @@ export interface GraphState {
   pending: NodeId[]
   // 生成に失敗したノードの、利用者に見せる message。次に生成を始めるときに消す。
   errors: Record<NodeId, string>
+  pendingDocuments: NodeId[]
   generateDocument: (id: NodeId) => Promise<void>
-  documentRoute: ReadonlyMap<NodeId, number> | null
-  flipped: NodeId[]
-  flip: (id: NodeId) => void
+  documentRoute: { target: NodeId; delays: ReadonlyMap<NodeId, number>; duration: number } | null
+  revealDocument: NodeId | null
+  readingDocument: boolean
   // 合流の参照元を選んでいる間の状態。origin は選択ボタンを押した回答で、常に先頭に入る。
   merge: { origin: NodeId; sources: NodeId[] } | null
   trace: (id: NodeId | null) => void
-  enlarge: (id: NodeId | null) => void
+  enlarge: (id: NodeId | null, document?: boolean) => void
   setFollowUp: (id: NodeId, text: string) => void
   setDraftText: (id: NodeId, text: string) => void
   // 下書きの回答を生成する。回答済み・生成中のノードには何もしない。
@@ -103,20 +104,15 @@ export function createGraphStore(
     errors: {},
     merge: null,
     documentRoute: null,
-    flipped: [],
-    flip: (id) => {
-      const showing = get().flipped.includes(id)
-      set((state) => ({
-        flipped: showing ? state.flipped.filter((item) => item !== id) : [...state.flipped, id]
-      }))
-      if (!showing && !get().errors[id]) void get().generateDocument(id)
-    },
+    revealDocument: null,
+    readingDocument: false,
 
+    pendingDocuments: [],
     generateDocument: async (id) => {
-      const { nodes, pending } = get()
+      const { nodes, pendingDocuments } = get()
       const node = nodes.find((candidate) => candidate.id === id)
-      if (!node?.output || node.artifact || pending.includes(id)) return
-      set((state) => ({ pending: [...state.pending, id], errors: without(state.errors, id) }))
+      if (!node?.output || node.artifact || pendingDocuments.includes(id)) return
+      set((state) => ({ pendingDocuments: [...state.pendingDocuments, id], errors: without(state.errors, id) }))
       try {
         const context = conversationPath(node, (key) =>
           nodes.find((candidate) => candidate.id === key)
@@ -141,7 +137,7 @@ export function createGraphStore(
           }
         }))
       } finally {
-        set((state) => ({ pending: state.pending.filter((key) => key !== id) }))
+        set((state) => ({ pendingDocuments: state.pendingDocuments.filter((key) => key !== id) }))
       }
     },
 
@@ -149,8 +145,8 @@ export function createGraphStore(
       if (get().traced !== id) set({ traced: id })
     },
 
-    enlarge: (id) => {
-      if (get().enlarged !== id) set({ enlarged: id })
+    enlarge: (id, document = false) => {
+      set({ enlarged: id, readingDocument: document })
     },
 
     setFollowUp: (id, text) => set((state) => ({ followUps: { ...state.followUps, [id]: text } })),

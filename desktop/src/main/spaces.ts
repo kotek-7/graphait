@@ -121,7 +121,7 @@ export class SpaceDatabase {
       const put = this.db.prepare(`INSERT INTO nodes(space,id,data) VALUES (?,?,?)
         ON CONFLICT(space,id) DO UPDATE SET data=CASE WHEN json_extract(nodes.data,'$.output')=''
           THEN excluded.data
-          ELSE json_patch(nodes.data,json_object('x',excluded.data->>'$.x','y',excluded.data->>'$.y','width',excluded.data->>'$.width'))
+          ELSE json_patch(nodes.data,json_object('x',excluded.data->>'$.x','y',excluded.data->>'$.y','width',excluded.data->>'$.width','documentPosition',excluded.data->'$.documentPosition'))
         END WHERE nodes.data->>'$.output'='' OR nodes.data->>'$.output'=excluded.data->>'$.output'`)
       const move = this.db.prepare(
         "UPDATE nodes SET data=json_set(data,'$.x',?,'$.y',?) WHERE space=? AND id=?"
