@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.0](https://github.com/kotek-7/graphait/compare/v0.4.1...v0.5.0) (2026-11-28)
+
+
+### Features
+
+* MITライセンスとHomebrew Tapの自動更新を追加 ([aef9714](https://github.com/kotek-7/graphait/commit/aef97142c2e5a133ce39492ce96d58db3be68c15))
+* MITライセンスと専用Tap・Bucketの自動更新を追加 ([6f65a58](https://github.com/kotek-7/graphait/commit/6f65a58db3c8c7b1be5f5d1a7e0d9f2952fb5e2d))
+* デスクトップ版のパッケージ登録と自動公開を追加 ([2ea619a](https://github.com/kotek-7/graphait/commit/2ea619a9ae6816732111e07abd56e3f236b52f0b))
+* デスクトップ版のパッケージ登録と自動公開を追加 ([fdfc0ec](https://github.com/kotek-7/graphait/commit/fdfc0ecfd7e75f9092c248c8c511940556932f95))
+
 ## [0.4.1](https://github.com/kotek-7/graphait/compare/v0.4.0...v0.4.1) (2026-11-28)
 
 
