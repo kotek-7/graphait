@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/kotek-7/graphait/compare/v0.6.0...v0.7.0) (2026-11-28)
+
+
+### Features
+
+* 会話グラフと操作画面に Spectrum 2 のライトテーマを適用 ([#34](https://github.com/kotek-7/graphait/issues/34)) ([7f8c955](https://github.com/kotek-7/graphait/commit/7f8c9554a0068b2439b5bd4fc2efd4f1225a9739))
+
 ## [0.6.0](https://github.com/kotek-7/graphait/compare/v0.5.0...v0.6.0) (2026-11-28)
 
 
