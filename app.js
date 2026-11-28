@@ -83,10 +83,47 @@ function clearDragFeedback() {
   cards.querySelectorAll('.available,.hovered').forEach(el=>el.classList.remove('available','hovered'));
 }
 let zoom = 1, dx = 0, dy = 0, gesture;
+// Blender 4.5: UI_view2d_dot_grid_draw, default node theme (three subdivisions).
+// Canvas coordinates use CSS pixels; round only the rasterized dot size to device pixels.
+let gridZoom=0,gridDpr=0;
+function updateGrid() {
+  field.style.setProperty('--grid-x',dx+'px');
+  field.style.setProperty('--grid-y',dy+'px');
+  const dpr=window.devicePixelRatio||1;
+  if(zoom===gridZoom&&dpr===gridDpr) return;
+  gridZoom=zoom;gridDpr=dpr;
+  const base=20, subdivisions=3;
+  const viewLevel=Math.log(base/zoom)/Math.log(5);
+  const coarse=Math.trunc(viewLevel),layers=[];
+  for(let offset=0;offset<=subdivisions && coarse>=offset;offset++) {
+    const scale=5**(coarse-offset),step=base*scale*zoom;
+    const precise=2*scale*zoom;
+    const diameter=Math.ceil(dpr*Math.max(2,Math.min(3,precise)))/dpr;
+    const brightness=(precise/diameter)**2;
+    if(brightness<0.01) break;
+    const fade=offset===subdivisions?1-(viewLevel-Math.floor(viewLevel)):1;
+    const alpha=Math.min(1,1.01*brightness-0.01)*fade;
+    const radius=diameter/2,edge=1/dpr;
+    const color=a=>'rgba(73,75,80,'+a+')';
+    const stops=[0,.25,.5,.75,1].map(t=>
+      color(alpha*(1-t*t*(3-2*t)))+' '+(radius-edge+t*edge)+'px'
+    );
+    const shift=(radius-1)*zoom;
+    // CSS centers each dot in its tile. Anchor the tile to the graph origin (Y points down).
+    layers.unshift({
+      image:'radial-gradient(circle,'+stops.join(',')+')',
+      size:step+'px '+step+'px',
+      position:'calc(var(--grid-x) - '+(step/2-shift)+'px) calc(var(--grid-y) - '+(step/2+shift)+'px)'
+    });
+  }
+  field.style.backgroundImage=layers.map(l=>l.image).join(',')||'none';
+  field.style.backgroundSize=layers.map(l=>l.size).join(',');
+  field.style.backgroundPosition=layers.map(l=>l.position).join(',');
+}
+window.addEventListener('resize',updateGrid);
 function view() {
   world.style.transform = 'translate('+dx+'px,'+dy+'px) scale('+zoom+')';
-  field.style.backgroundPosition = dx+'px '+dy+'px';
-  field.style.backgroundSize = 20*zoom+'px '+20*zoom+'px';
+  updateGrid();
   $('#scale').value = Math.round(zoom*100)+'%';
 }
 function fit(items=nodes) {
