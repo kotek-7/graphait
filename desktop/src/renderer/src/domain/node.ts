@@ -23,6 +23,7 @@ export interface GraphNode extends ChatNode {
   checkpoint?: AgentCheckpoint
   // 旧バージョンの保存形式。読み込み時に checkpoint に変換する。
   codex?: CodexTurn
+  documentPosition?: { x: number; y: number }
   width?: number
   artifact?: { kind: 'design'; markdown: string }
 }
