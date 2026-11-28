@@ -5,48 +5,34 @@
   <a href="https://github.com/kotek-7/graphait/actions/workflows/desktop.yml"><img src="https://github.com/kotek-7/graphait/actions/workflows/desktop.yml/badge.svg?branch=main" alt="デスクトップ版のビルドとテスト"></a>
 </p>
 
-Graphait は Codex や Claude Code との会話をグラフで進めるデスクトップアプリです。一つの質問とその回答が、画面上の一枚のカードになります。前の回答に戻って別の質問をしたり、別々に検討した案を選んで一つの回答にまとめたりできます。
+Graphait は、Codex や Claude Code との会話をグラフで進めるデスクトップアプリです。質問と回答が一枚のカードになり、次の質問に使う回答を選べます。途中の回答から別案を試すことも、二つの枝で検討した案を一つにまとめることもできます。
 
-<p align="center"><a href="#グラフを試す">グラフを試す</a>　·　<a href="#起動する">起動する</a>　·　<a href="https://github.com/kotek-7/graphait/releases">配布版を見る ↗</a></p>
+<p align="center"><a href="https://github.com/kotek-7/graphait/releases/latest">ダウンロード</a>　·　<a href="docs/usage.md">利用ガイド</a>　·　<a href="docs/development.md">開発者ガイド</a></p>
 
-## グラフを試す
+[![工具貸出の相談を「ドリルの識別」と「返却の声かけ」に分け、両方の回答から貸出手順をまとめた画面](docs/images/conversation.png)](docs/images/conversation.png)
 
-初めて起動すると「ロボ研の工具貸出」というサンプルが開きます。最初の相談は電動ドリル2台の返却忘れを減らすこと。そこから左の枝ではドリルを見分ける方法を、右の枝では返却前に誰に声をかけるかを検討しています。一番下のカードは両方の回答を引き継いでまとめた貸出手順です。
+## インストール
 
-[![工具貸出の相談が中央で二つに分かれ、下の貸出手順で再び合流する実画面](docs/images/conversation.png)](docs/images/conversation.png)
+[最新リリース](https://github.com/kotek-7/graphait/releases/latest)の **Assets** から、お使いの端末に合うファイルをダウンロードしてインストールしてください。
 
-| やりたいこと | グラフでの操作 |
+| OS | ファイル |
 | --- | --- |
-| 片方の案を掘り下げる | その回答の下にある入力欄に質問を書き、<kbd>Enter</kbd> を押します。選んだ回答までの会話を引き継いだ枝ができます。 |
-| 二つの案を組み合わせる | 次の指示を書き、入力欄の横の「ほかの回答を選んで引き継ぐ」を押します。もう一方のカードを選んで確定します。 |
-| 決まったことを文書で読む | カードの文書アイコンを押すと、そこまでの会話から設計文書を作成します。次に開いたときは同じ文書を読めます。 |
+| Windows | `-setup.exe` |
+| macOS | `.dmg`（`universal` は Intel と Apple Silicon の両方に対応） |
+| Linux | Ubuntu・Debian 系は `.deb`、Fedora 系は `.rpm` |
 
-<details>
-<summary>📄 サンプルの設計文書を読む</summary>
+## はじめて使う
 
-![電動ドリル2台の貸出・返却試行。目的、貸出から返却までの手順、試行後の判断、未決事項をまとめた文書](docs/images/design-document.png)
+起動すると、画面例の「ロボ研の工具貸出」が開きます。カードを線に沿ってたどると、最後の貸出手順にどの回答を使ったかが分かります。サンプルはそのまま読めます。
 
-</details>
+自分の質問で試すには、Codex CLI または Claude Code をインストールしてログインしておきます。
 
-## 起動する
+1. 左上の「ロボ研の工具貸出」を押し、自分の相談に名前を付けて Space を作成します。
+2. 右上の「設定」で使いたいエージェントを選びます。初期値は Codex です。
+3. 空のカードに質問を書き、<kbd>Enter</kbd> で送信します。回答が届いたら、その下から次の質問を続けられます。
 
-Windows・macOS・Linux の配布ファイルは [GitHub Releases](https://github.com/kotek-7/graphait/releases) の **Assets** に掲載されます。紹介した機能をソースから試すには、Git・Make・[mise](https://mise.jdx.dev/) を用意して次のコマンドを実行してください。
+複数の回答を引き継ぐ操作や、相談を設計文書にまとめる手順は[利用ガイド](docs/usage.md)にあります。
 
-```sh
-git clone https://github.com/kotek-7/graphait.git
-cd graphait
-make setup
-make dev
-```
+## 開発
 
-サンプルの会話と作成済みの設計文書はそのまま読めます。新しい回答を作るには、使いたいエージェントの CLI をインストールしてログインしてください。右上の「設定」で Codex または Claude Code を選べます。初期値は Codex です。
-
-## 自分の相談を始める
-
-左上の「ロボ研の工具貸出」を押し、名前を入力して **Space** を作成します。新しい Space は空のカード一枚から始まります。生成中に別の Space を開いても、回答は質問した Space に届きます。
-
-会話、下書き、カードの配置、設計文書は端末内に保存されます。アプリを開き直すと、前回の Space から続けられます。
-
----
-
-[会話を引き継ぐ仕組み](docs/conversation.md) · [グラフの操作設計](docs/interface.md) · [開発環境・Ubuntu の起動設定・リリース手順](docs/development.md) · [開発チケット](docs/tickets/README.md)
+ソースから起動する手順、テスト、リリース方法は[開発者ガイド](docs/development.md)にあります。コーディングエージェントがこのリポジトリを編集するときの指示は `AGENTS.md` にあります。
