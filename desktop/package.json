@@ -25,7 +25,8 @@
     "@electron-toolkit/utils": "^4.0.0",
     "@xyflow/react": "^13.0.3",
     "react-markdown": "^10.1.0",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@electron-toolkit/eslint-config-prettier": "^3.0.1",
