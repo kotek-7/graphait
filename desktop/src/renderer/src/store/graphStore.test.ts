@@ -322,3 +322,25 @@ describe('graphStore の生成', () => {
     expect(store.getState().nodes.find((n) => n.id === 4)?.instruction).not.toBe('書き換えたい')
   })
 })
+
+describe('graphStore の表示状態', () => {
+  it('trace と enlarge は対象を入れ替え、null で解除する', () => {
+    const store = createGraphStore(demo())
+    store.getState().trace(4)
+    store.getState().enlarge(2)
+    expect(store.getState().traced).toBe(4)
+    expect(store.getState().enlarged).toBe(2)
+    store.getState().trace(null)
+    store.getState().enlarge(null)
+    expect(store.getState().traced).toBeNull()
+    expect(store.getState().enlarged).toBeNull()
+  })
+
+  it('表示状態は nodes を変えない（保存の対象にならない）', () => {
+    const store = createGraphStore(demo())
+    const before = store.getState().nodes
+    store.getState().trace(1)
+    store.getState().enlarge(1)
+    expect(store.getState().nodes).toBe(before)
+  })
+})
