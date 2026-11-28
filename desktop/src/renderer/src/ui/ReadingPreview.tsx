@@ -42,7 +42,7 @@ export function ReadingPreview({
             title={label}
             aria-label={label}
             aria-haspopup="dialog"
-            className="nodrag absolute right-0 bottom-0 grid h-6 w-9 place-items-center rounded text-lg leading-none text-ink-muted hover:bg-black/25 hover:text-ink"
+            className="nodrag absolute right-0 bottom-0 grid h-6 w-9 place-items-center rounded text-lg leading-none text-ink-muted hover:bg-button-hover hover:text-ink"
             onClick={onExpand}
           >
             …

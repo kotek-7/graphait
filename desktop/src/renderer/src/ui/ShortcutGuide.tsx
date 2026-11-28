@@ -32,7 +32,7 @@ export function ShortcutGuide(): React.JSX.Element {
     <dialog
       ref={dialog}
       aria-label="キーの一覧"
-      className="m-auto max-h-[80dvh] w-[min(720px,90vw)] overflow-auto rounded-lg border border-[#797d84] bg-card p-5 text-ink backdrop:bg-[#13141880]"
+      className="m-auto max-h-[80dvh] w-[min(720px,90vw)] overflow-auto rounded-lg border border-card-line shadow-overlay bg-card p-5 text-ink backdrop:bg-black/40"
       onClose={close}
       onClick={(event) => {
         if (event.target === event.currentTarget) close()

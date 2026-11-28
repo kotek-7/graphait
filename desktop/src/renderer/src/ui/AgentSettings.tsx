@@ -57,7 +57,7 @@ export function AgentSettings(): React.JSX.Element {
           エージェント
           <select
             autoFocus
-            className={`${fieldClass} shadow-inner`}
+            className={fieldClass}
             disabled={!settings || saving}
             value={settings?.preferred ?? ''}
             onChange={(e) => void save(e.target.value as AgentName)}

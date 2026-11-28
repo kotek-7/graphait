@@ -20,8 +20,14 @@ export function AppHeader({ spaces, busy, error, switchSpace }: Props): React.JS
   }
   return (
     <header className="flex h-[54px] shrink-0 items-center gap-[18px] border-b border-chrome-line bg-chrome px-5">
-      <b className="text-xl tracking-[-0.7px]">
-        <i className="text-accent-strong not-italic">⌘</i> Graphait
+      <b className="flex items-center gap-2 text-xl tracking-tight">
+        <i
+          aria-hidden="true"
+          className="grid size-8 place-items-center rounded-lg bg-accent text-white not-italic"
+        >
+          ⌘
+        </i>{' '}
+        Graphait
       </b>
       <span className="text-ink-muted" aria-hidden="true">
         /
@@ -45,7 +51,7 @@ export function AppHeader({ spaces, busy, error, switchSpace }: Props): React.JS
               key={space.id}
               aria-current={space.id === id ? 'page' : undefined}
               disabled={busy}
-              className="block w-full truncate rounded px-2 py-1 text-left hover:bg-button aria-[current=page]:bg-button"
+              className="block w-full truncate rounded px-2 py-1 text-left hover:bg-button aria-[current=page]:bg-bar-draft aria-[current=page]:text-accent-strong"
               onClick={() => void choose({ id: space.id })}
             >
               {space.name}

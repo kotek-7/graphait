@@ -16,15 +16,15 @@ export function DocumentNodeCard({
     <article
       aria-label={`ノード ${chat.id} の設計文書`}
       style={{ width: CARD_WIDTH }}
-      className="document-card relative rounded-[7px] border border-[#9c7d61] bg-card shadow-[0_4px_12px_#0004]"
+      className="document-card relative rounded-xl border border-document bg-card shadow-card"
     >
       <Handle
         type="target"
         position={Position.Top}
         isConnectable={false}
-        className="bg-[#edbf8a]!"
+        className="bg-document!"
       />
-      <header className="flex cursor-grab items-center gap-2 rounded-t-[6px] bg-[#635443] px-2.5 py-1.5 text-[#f0d4ac]">
+      <header className="flex cursor-grab items-center gap-2 rounded-t-[11px] border-b border-divider bg-document-surface px-2.5 py-1.5 text-document">
         <Icon name="document" />
         <span className="text-xs">設計文書</span>
         <small className="font-mono text-[11px]">#{String(chat.id).padStart(2, '0')}</small>

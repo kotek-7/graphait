@@ -2,7 +2,11 @@
 
 Graphait の中心は、指示と回答を一組ずつ並べた会話グラフにある。回答を読み、親の指示をたどり、次の枝を作るまでをグラフ上で完結させる。
 
-## Blender の UI 設計哲学
+## 視覚デザイン
+
+Adobe Spectrum 2 のライトテーマを使う。薄いグレーのキャンバスに白い回答カードを置き、選択枠と参照中の接続線をインディゴで示す。設計文書の面とその経路には青緑を使う。色は Adobe 公式の Spectrum CSS トークンをグラフの役割に割り当てる。[Spectrum 2](https://spectrum.adobe.com/getting-started/introduction)
+
+## グラフ上での操作
 
 画面や操作を設計するときは、Blender 全体の設計原則を次のように生かす。[Blender Human Interface Guidelines](https://developer.blender.org/docs/features/interface/human_interface_guidelines/paradigms/)
 

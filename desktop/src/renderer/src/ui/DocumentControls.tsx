@@ -44,7 +44,7 @@ export function DocumentButton({ node }: { node: GraphNode }): React.JSX.Element
       data-document-open
       title={label}
       aria-label={label}
-      className={`nodrag grid size-[33px] shrink-0 place-items-center rounded border hover:bg-button-hover ${node.artifact ? 'border-[#9c7d61] text-[#e9c19b]' : 'border-button-line text-ink'}`}
+      className={`nodrag grid size-[33px] shrink-0 place-items-center rounded border hover:bg-button-hover ${node.artifact ? 'border-document bg-document-surface text-document' : 'border-button-line text-ink'}`}
       onClick={open}
     >
       <Icon name="document" />
