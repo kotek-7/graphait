@@ -19,6 +19,16 @@ export function mergedConversation(sources, lookup) {
   return turns;
 }
 
+export function generationContext(sources, lookup) {
+  const history=mergedConversation(sources,lookup);
+  // Every non-leaf in this merged history is an ancestor of a selected source.
+  const ancestorIds=new Set(history.flatMap(turn=>turn.parents));
+  const mentions=sources.filter(node=>ancestorIds.has(node.id)).map(node=>({
+    mention:node.id,instruction:node.instruction,output:node.output
+  }));
+  return [...history,...mentions];
+}
+
 export function createDesignDocuments(lookup, persist, refresh) {
   const jobs=new WeakSet(), errors=new WeakMap();
   async function generate(node) {

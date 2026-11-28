@@ -1,4 +1,4 @@
-import {mergedConversation,conversationPath,createDesignDocuments,downloadDesign} from './artifact.js';
+import {generationContext,conversationPath,createDesignDocuments,downloadDesign} from './artifact.js';
 import {renderAnswer} from './answer.js';
 
 const $ = selector => document.querySelector(selector);
@@ -408,7 +408,7 @@ function labelIcon(control,name,label) {
   control.setAttribute('aria-label',label);
 }
 function context(n) {
-  return mergedConversation(n.parents.map(byId),byId);
+  return generationContext(n.parents.map(byId),byId);
 }
 const flipped=new WeakSet(), refreshDocument=new WeakMap();
 const designs=createDesignDocuments(byId,saveGeneration,n=>refreshDocument.get(n)?.());

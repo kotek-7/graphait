@@ -50,7 +50,7 @@ class Handler(BaseHTTPRequestHandler):
             parents = data["context"]
             if not isinstance(prompt, str) or not prompt.strip() or not isinstance(parents, list):
                 raise ValueError
-            guidance = "あなたは設計相談の相手です。ツールを使わず、次の指示に日本語で簡潔に回答してください。context は参照用の過去の指示と回答です。"
+            guidance = "あなたは設計相談の相手です。ツールを使わず、次の指示に日本語で簡潔に回答してください。context は参照用の過去の指示と回答です。mention は今回明示的に選ばれた過去の回答の再掲です。その内容を踏まえて今回の指示に答えてください。"
             if self.path == "/artifact":
                 guidance = ("context は親から子の順に並んだ指示と回答です。最後が対象ノードです。"
                             "parents は参照元の ID です。各枝の決定を反映し、後の修正を優先してください。"
