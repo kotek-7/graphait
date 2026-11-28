@@ -1,41 +1,47 @@
 @import 'tailwindcss';
+@import '@spectrum-css/tokens/dist/css/light-vars.css';
 @plugin '@tailwindcss/typography';
 
-/* 旧版の配色。Blender のノードエディターに倣った暗い面を基調にし、操作の色は橙と薄紫に絞る。 */
+/* Spectrum 2 のライトテーマに、グラフ上の役割を割り当てる。 */
 @theme {
-  --color-canvas: #212326;
-  --color-chrome: #2a2c30;
-  --color-chrome-line: #141517;
-  --color-card: #303236;
-  --color-card-line: #111215;
-  --color-bar: #485763;
-  --color-bar-draft: #70553e;
-  --color-field: #25272a;
-  --color-field-line: #55575d;
-  --color-divider: #44474c;
-  --color-ink: #e3e4e6;
-  --color-ink-response: #e9e9ed;
-  --color-ink-question: #bac1c9;
-  --color-ink-muted: #aaaeb5;
-  --color-accent: #e4a779;
-  --color-accent-strong: #f6aa70;
-  --color-accent-hover: #f0bb91;
-  --color-wire: #b6a0cb;
-  --color-wire-hot: #e2bdf6;
-  --color-socket: #bea4d3;
-  --color-socket-ring: #25232a;
-  --color-pick: #c7a9e1;
-  --color-source: #ae96bf;
-  --color-select: #e9a25e;
-  --color-select-active: #f8c793;
-  --color-error: #ffc299;
-  --color-button: #393c41;
-  --color-button-line: #51545a;
-  --color-button-hover: #4a4d54;
-  --color-link: #accff8;
-  --color-code: #232529;
-  --color-code-line: #4a4d53;
-  --color-code-bar: #2b2d32;
+  --color-canvas: var(--spectrum-gray-100);
+  --color-chrome: var(--spectrum-gray-25);
+  --color-chrome-line: var(--spectrum-gray-300);
+  --color-card: var(--spectrum-gray-25);
+  --color-card-line: var(--spectrum-gray-400);
+  --color-bar: var(--spectrum-indigo-100);
+  --color-bar-draft: var(--spectrum-indigo-200);
+  --color-field: var(--spectrum-gray-25);
+  --color-field-line: var(--spectrum-gray-500);
+  --color-divider: var(--spectrum-gray-200);
+  --color-ink: var(--spectrum-gray-900);
+  --color-ink-response: var(--spectrum-gray-800);
+  --color-ink-question: var(--spectrum-gray-700);
+  --color-ink-muted: var(--spectrum-gray-700);
+  --color-accent: var(--spectrum-indigo-1000);
+  --color-accent-strong: var(--spectrum-indigo-1100);
+  --color-accent-hover: var(--spectrum-indigo-1200);
+  --color-wire: var(--spectrum-gray-500);
+  --color-wire-hot: var(--spectrum-indigo-900);
+  --color-socket: var(--spectrum-gray-600);
+  --color-socket-ring: var(--spectrum-gray-25);
+  --color-pick: var(--spectrum-indigo-1000);
+  --color-source: var(--spectrum-indigo-900);
+  --color-select: var(--spectrum-indigo-800);
+  --color-select-active: var(--spectrum-indigo-1100);
+  --color-error: var(--spectrum-red-1100);
+  --color-button: var(--spectrum-gray-75);
+  --color-button-line: var(--spectrum-gray-300);
+  --color-button-hover: var(--spectrum-gray-200);
+  --color-link: var(--spectrum-indigo-1100);
+  --color-code: var(--spectrum-gray-50);
+  --color-code-line: var(--spectrum-gray-300);
+  --color-code-bar: var(--spectrum-gray-100);
+  --color-grid: var(--spectrum-gray-400);
+  --color-document: var(--spectrum-seafoam-1100);
+  --color-document-surface: var(--spectrum-seafoam-200);
+  --shadow-card: 0 2px 6px var(--spectrum-drop-shadow-color-100);
+  --shadow-overlay: 0 8px 24px var(--spectrum-drop-shadow-color-200);
 }
 
 @layer base {
@@ -47,7 +53,7 @@
   }
 
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   body {
@@ -72,16 +78,13 @@
   [popover],
   select::picker(select) {
     color: var(--color-ink);
-    background: linear-gradient(150deg, #373a40, var(--color-card) 65%);
-    border: 1px solid #555960;
+    background: var(--color-card);
+    border: 1px solid var(--color-card-line);
     border-radius: 12px;
-    box-shadow:
-      inset 0 1px 0 #ffffff0e,
-      0 2px 6px #0004,
-      0 16px 44px -8px #0009;
+    box-shadow: var(--shadow-overlay);
   }
 
-  [popover] :focus-visible {
+  :where(button, input, textarea, select):focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
@@ -133,7 +136,7 @@
   }
 
   select option:checked {
-    background: #e4a77914;
+    background: var(--color-bar-draft);
     color: var(--color-accent-hover);
   }
 
@@ -150,23 +153,23 @@
 
 /* Typography プラグインの既定色は utilities 層にあるため、層の外で上書きする。 */
 .prose.prose-graphait {
-  --tw-prose-body: #e9e9ed;
-  --tw-prose-headings: #e9e9ed;
-  --tw-prose-bold: #e9e9ed;
+  --tw-prose-body: var(--color-ink-response);
+  --tw-prose-headings: var(--color-ink-response);
+  --tw-prose-bold: var(--color-ink-response);
   --tw-prose-links: var(--color-link);
-  --tw-prose-counters: #c3adcf;
-  --tw-prose-bullets: #c3adcf;
-  --tw-prose-hr: #4c5055;
-  --tw-prose-quotes: #cbd0d7;
-  --tw-prose-quote-borders: #9384a3;
+  --tw-prose-counters: var(--color-ink-question);
+  --tw-prose-bullets: var(--color-ink-question);
+  --tw-prose-hr: var(--color-divider);
+  --tw-prose-quotes: var(--color-ink-question);
+  --tw-prose-quote-borders: var(--color-source);
   --tw-prose-captions: var(--color-ink-muted);
-  --tw-prose-code: #ecdcf4;
-  --tw-prose-th-borders: #474b50;
-  --tw-prose-td-borders: #474b50;
+  --tw-prose-code: var(--color-accent-strong);
+  --tw-prose-th-borders: var(--color-code-line);
+  --tw-prose-td-borders: var(--color-code-line);
 }
 
 .prose.prose-graphait :where(p, li) > code {
-  background: #424149;
+  background: var(--color-bar-draft);
   border-radius: 4px;
   padding: 0.12em 0.32em;
   font-size: 0.88em;
@@ -174,10 +177,10 @@
 }
 
 .prose.prose-graphait th {
-  background: #393d43;
+  background: var(--color-code-bar);
 }
 
-/* React Flow の既定（明暗に追従する値）を、旧版の暗い配色に固定する。 */
+/* React Flow の既定（明暗に追従する値）を、グラフのテーマに合わせる。 */
 html .react-flow {
   --xy-edge-stroke-default: var(--color-wire);
   --xy-edge-stroke-width-default: 3;

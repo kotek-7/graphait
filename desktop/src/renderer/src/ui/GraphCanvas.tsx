@@ -56,10 +56,14 @@ function toEdges(
       ...(route?.has(chat.id)
         ? {
             className: 'document-route',
-            style: { stroke: '#edbf8a', strokeWidth: 4, animationDelay: `${route.get(chat.id)}ms` }
+            style: {
+              stroke: 'var(--color-document)',
+              strokeWidth: 4,
+              animationDelay: `${route.get(chat.id)}ms`
+            }
           }
         : traced === chat.id
-          ? { style: { stroke: '#e2bdf6', strokeWidth: 4 } }
+          ? { style: { stroke: 'var(--color-wire-hot)', strokeWidth: 4 } }
           : {})
     }))
   )
@@ -176,7 +180,7 @@ export function GraphCanvas(): React.JSX.Element {
       zoomOnDoubleClick={false}
       selectionOnDrag
     >
-      <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} color="#494b50" />
+      <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} color="var(--color-grid)" />
       <MergeBar />
       <SaveStatus />
     </ReactFlow>

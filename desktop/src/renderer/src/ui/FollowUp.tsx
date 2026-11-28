@@ -25,7 +25,7 @@ export function FollowUp({
       <span
         role="img"
         aria-label={`参照する回答は${node.parents.length}件`}
-        className="inline-flex items-center gap-1 font-mono text-xs text-[#c1abcd]"
+        className="inline-flex items-center gap-1 font-mono text-xs text-accent"
       >
         <Icon name="links" className="size-3.5" />
         {node.parents.length}

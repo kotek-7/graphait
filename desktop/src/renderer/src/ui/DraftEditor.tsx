@@ -18,7 +18,7 @@ export function DraftEditor({ node, busy }: { node: GraphNode; busy: boolean }):
         disabled={busy}
         aria-label={`ノード ${node.id} への質問や指示`}
         placeholder="質問や指示を入力"
-        className={`nodrag w-full resize-y leading-relaxed ${fieldClass} bg-[#222428]`}
+        className={`nodrag w-full resize-y leading-relaxed ${fieldClass}`}
         onChange={(event) => setDraftText(node.id, event.target.value)}
         onKeyDown={(event) => {
           // Enter で送信し、Shift＋Enter で改行する。日本語入力の変換を確定する Enter では送信しない。
@@ -33,7 +33,7 @@ export function DraftEditor({ node, busy }: { node: GraphNode; busy: boolean }):
         title={busy ? '回答を作成中' : '指示を送信'}
         aria-label={busy ? '回答を作成中' : '指示を送信'}
         disabled={busy || !text.trim()}
-        className="nodrag ml-auto grid h-9 w-14 place-items-center rounded bg-accent font-semibold text-[#211a14] hover:bg-accent-hover disabled:opacity-45 disabled:hover:bg-accent"
+        className="nodrag ml-auto grid h-9 w-14 place-items-center rounded-full bg-accent font-semibold text-white hover:bg-accent-hover disabled:opacity-45 disabled:hover:bg-accent"
         onClick={() => submitDraft(node.id)}
       >
         <Icon

@@ -30,7 +30,7 @@ export function EnlargedView(): React.JSX.Element {
     <dialog
       ref={dialog}
       data-reader
-      className="m-auto max-h-[80dvh] w-[min(860px,86vw)] overflow-auto rounded-lg border border-[#797d84] bg-card p-0 text-ink backdrop:bg-[#13141880]"
+      className="m-auto max-h-[80dvh] w-[min(860px,86vw)] overflow-auto rounded-lg border border-card-line shadow-overlay bg-card p-0 text-ink backdrop:bg-black/40"
       onClose={() => enlarge(null)}
       onClick={(event) => {
         if (event.target === event.currentTarget) enlarge(null)
@@ -39,13 +39,13 @@ export function EnlargedView(): React.JSX.Element {
       {node && (
         <div data-document-node>
           <header
-            className={`sticky top-0 z-10 flex items-center gap-2 px-2.5 py-1.5 ${flipped ? 'bg-[#635443]' : 'bg-bar'}`}
+            className={`sticky top-0 z-10 flex items-center gap-2 px-2.5 py-1.5 ${flipped ? 'bg-document-surface' : 'bg-bar'}`}
           >
-            <Icon name="prompt" className="size-3.5 text-[#d2dce4]" />
-            <small className="font-mono text-[11px] tracking-[0.08em] text-[#dedfe0] tabular-nums">
+            <Icon name="prompt" className="size-3.5 text-ink-question" />
+            <small className="font-mono text-[11px] tracking-[0.08em] font-semibold text-ink-question tabular-nums">
               #{String(node.id).padStart(2, '0')}
             </small>
-            {flipped && <span className="text-xs text-[#f0d4ac]">設計文書</span>}
+            {flipped && <span className="text-xs font-medium text-document">設計文書</span>}
             <button
               type="button"
               title="グラフに戻る"

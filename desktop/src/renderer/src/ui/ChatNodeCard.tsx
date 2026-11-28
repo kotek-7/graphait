@@ -18,7 +18,7 @@ const socket = 'size-[15px]! border-2! border-socket-ring! bg-socket!'
 
 // 上が入力ソケット（参照元）、下が出力ソケット。見出しの帯は、掴んで動かす持ち手を兼ねる。
 // 回答本文を最も読みやすくし、指示は小さく灰色にして区切り線の上に置く。長い文章は切って、
-// 「…」から全文を開く。回答のない下書きは見出しの帯を橙にし、出力ソケットを持たない。
+// 「…」から全文を開く。回答のない下書きは見出しの帯をインディゴで色付けし、出力ソケットを持たない。
 // 参照元を選んでいる間は、カードの中身を操作できなくし、回答済みのカードを丸ごと選択ボタンにする。
 export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React.JSX.Element {
   const { chat } = data
@@ -56,8 +56,8 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
     <article
       data-document-node
       style={{ width: CARD_WIDTH }}
-      className={`relative rounded-[7px] border bg-card shadow-[0_4px_12px_#0004] ${
-        onRoute ? 'border-[#edbf8a]' : isSource ? 'border-source' : 'border-card-line'
+      className={`relative rounded-xl border bg-card shadow-card ${
+        onRoute ? 'border-document' : isSource ? 'border-source' : 'border-card-line'
       } ${outline} ${picking && draft ? 'opacity-50' : ''}`}
       onPointerEnter={() => trace(chat.id)}
       onPointerLeave={() => trace(null)}
@@ -69,18 +69,18 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
       )}
       <div inert={picking}>
         <header
-          className={`flex cursor-grab items-center gap-2 rounded-t-[6px] px-2.5 py-1.5 ${
-            draft ? 'bg-bar-draft' : flipped ? 'bg-[#635443]' : 'bg-bar'
+          className={`flex cursor-grab items-center gap-2 rounded-t-[11px] border-b border-divider px-2.5 py-1.5 ${
+            draft ? 'bg-bar-draft' : flipped ? 'bg-document-surface' : 'bg-bar'
           }`}
         >
           <Icon
             name={busy ? 'wait' : 'prompt'}
-            className={`size-3.5 text-[#d2dce4] ${busy ? 'animate-spin motion-reduce:animate-none' : ''}`}
+            className={`size-3.5 text-ink-question ${busy ? 'animate-spin motion-reduce:animate-none' : ''}`}
           />
-          <small className="font-mono text-[11px] tracking-[0.08em] text-[#dedfe0] tabular-nums">
+          <small className="font-mono text-[11px] tracking-[0.08em] font-semibold text-ink-question tabular-nums">
             #{String(chat.id).padStart(2, '0')}
           </small>
-          {flipped && <span className="text-xs text-[#f0d4ac]">設計文書</span>}
+          {flipped && <span className="text-xs font-medium text-document">設計文書</span>}
           {!draft && (
             <button
               type="button"
@@ -141,7 +141,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           aria-pressed={role === 'picked'}
           aria-label={`ノード ${chat.id} を参照元に選ぶ`}
           title="参照元に選ぶ"
-          className="nodrag absolute inset-0 cursor-pointer rounded-[7px] hover:bg-pick/10"
+          className="nodrag absolute inset-0 cursor-pointer rounded-xl hover:bg-pick/10"
           onClick={(event) => {
             event.stopPropagation()
             toggleMergeSource(chat.id)
@@ -150,8 +150,8 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           <span
             className={`absolute top-2.5 right-3 grid size-6 place-items-center rounded-full border ${
               role === 'picked'
-                ? 'border-pick bg-pick text-[#211a14]'
-                : 'border-[#8a8d94] bg-card text-transparent'
+                ? 'border-pick bg-pick text-white'
+                : 'border-field-line bg-card text-transparent'
             }`}
           >
             <Icon name="check" className="size-3.5" />
@@ -163,7 +163,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           type="source"
           position={Position.Bottom}
           isConnectable={false}
-          className={`${socket} ${isSource ? 'bg-[#eacffb]!' : ''}`}
+          className={`${socket} ${isSource ? 'bg-source!' : ''}`}
         />
       )}
     </article>

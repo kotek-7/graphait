@@ -42,7 +42,7 @@ function CodeBlock({
           type="button"
           title="コードをコピー"
           aria-label="コードをコピー"
-          className="nodrag grid size-6 place-items-center rounded hover:bg-black/25 hover:text-ink"
+          className="nodrag grid size-6 place-items-center rounded hover:bg-button-hover hover:text-ink"
           onClick={() => void copy()}
         >
           <Icon name={copied ? 'check' : 'copy'} className="size-3.5" />
