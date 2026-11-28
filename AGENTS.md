@@ -2,6 +2,8 @@
 
 Graphait の中心は、指示と回答を一組ずつ並べた会話グラフにある。回答を読み、親の指示をたどり、次の枝を作るまでをグラフ上で完結させる。
 
+生成済みのノードは、指示・回答・生成時の参照元を一組として固定する。各ノードの確定した履歴に設計文書が一対一で対応し、一度生成した本文も固定する。同じ条件で再生成する場合は、同じ親と指示を持つ並列ノードを作る。追加の文脈は新しいノードにのみ渡す。
+
 ## Blender の UI 設計哲学
 
 画面や操作を設計するときは、Blender 全体の設計原則を次のように生かす。[Blender Human Interface Guidelines](https://developer.blender.org/docs/features/interface/human_interface_guidelines/paradigms/)

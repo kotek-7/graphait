@@ -105,6 +105,12 @@ function save() {
   redo.length=0;
   saved=next;
 }
+// Earlier snapshots can contain an editable draft of the now-final answer.
+function saveGeneration() {
+  save();
+  undo.length=0;
+  redo.length=0;
+}
 function removeCard(id) {
   const card=document.getElementById('n'+id);
   card.querySelectorAll('.reading-preview>.copy').forEach(el=>previewSizes.unobserve(el));
@@ -113,7 +119,7 @@ function removeCard(id) {
   heights.delete(id);
 }
 function restore(from,to) {
-  if(!from.length||pending.size) return;
+  if(!from.length||pending.size||nodes.some(n=>designs.jobs.has(n))) return;
   to.push(saved);
   saved=from.pop();
   for(const n of nodes) removeCard(n.id);
@@ -405,7 +411,7 @@ function context(n) {
   return mergedConversation(n.parents.map(byId),byId);
 }
 const flipped=new WeakSet(), refreshDocument=new WeakMap();
-const designs=createDesignDocuments(byId,save,n=>refreshDocument.get(n)?.());
+const designs=createDesignDocuments(byId,saveGeneration,n=>refreshDocument.get(n)?.());
 function setArtifactLabel(button,n) {
   labelIcon(button,'document',n.artifact?.kind==='design'?'設計文書を開く':'設計文書を作成');
   button.classList.toggle('ready',n.artifact?.kind==='design');
@@ -461,12 +467,13 @@ function readingPreview(content,expand,label) {
   return frame;
 }
 async function generate(n) {
+  if(n.output||pending.has(n.id)||byId(n.id)!==n) return;
   pending.add(n.id); render(n);draw();
   try {
     const response=await fetch('/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({instruction:n.instruction,context:context(n)})});
     const data=await response.json();
     if(!response.ok) throw Error(data.error);
-    n.output=data.output; save();
+    n.output=data.output; saveGeneration();
   } catch(error) { n.error=error instanceof TypeError || error instanceof SyntaxError?'サーバーに接続できませんでした。もう一度送信してください。':error.message; }
   finally { pending.delete(n.id); render(n);draw(); delete n.error; }
 }
@@ -633,21 +640,20 @@ function render(n) {
     const turn=element('button','artifact-button');
     const backToAnswer=element('button','','↶');
     backToAnswer.title='回答に戻る';backToAnswer.setAttribute('aria-label',backToAnswer.title);
-    const regenerate=element('button','','更新');
+    const retry=element('button','','再試行');
     const download=element('button','','↓');
     download.title='Markdown を保存';download.setAttribute('aria-label',download.title);
     const status=element('span','design-status');status.setAttribute('role','status');
     const sideLabel=element('span','design-label','設計文書');
     bar.insertBefore(sideLabel,expand);
-    actions.append(status,regenerate,download,backToAnswer);
+    actions.append(status,retry,download,backToAnswer);
     back.append(page,actions);bottom.append(turn);faces.append(inside,back);card.append(faces);
     function refresh() {
       const showing=flipped.has(n),ready=n.artifact?.kind==='design',busy=designs.jobs.has(n);
       card.classList.toggle('flipped',showing);
       inside.inert=showing;back.inert=!showing;sideLabel.hidden=!showing;
       setArtifactLabel(turn,n);
-      regenerate.disabled=busy;regenerate.textContent=ready?'更新':'再試行';
-      regenerate.hidden=!ready&&!designs.errors.has(n);
+      retry.hidden=ready||busy||!designs.errors.has(n);
       download.hidden=!ready;
       status.textContent=designs.errors.get(n)??(busy?'設計文書を作成中…':'');
       if(ready && displayedDocument!==n.artifact) {
@@ -668,7 +674,7 @@ function render(n) {
       if(n.artifact?.kind!=='design'&&!designs.errors.has(n)) designs.generate(n);
     });
     backToAnswer.onclick=()=>{flipped.delete(n);refresh();turn.focus({preventScroll:true});};
-    regenerate.onclick=()=>designs.generate(n);
+    retry.onclick=()=>designs.generate(n);
     download.onclick=()=>downloadDesign(n);
     refresh();
   } else card.append(inside);
@@ -733,6 +739,15 @@ function branchPosition(...parents) {
   const row=nodes.filter(o=>bottom(o)+24>y && o.y<y+250).sort((a,b)=>a.x-b.x);
   for(const other of row) if(x+nodeWidth+24>other.x && x<other.x+widthOf(other)+24) x=other.x+widthOf(other)+columnGap;
   return {x,y};
+}
+function regenerateSibling(n) {
+  if(!n?.output) return;
+  let x=n.x+widthOf(n)+columnGap;
+  const row=nodes.filter(other=>bottom(other)>n.y && other.y<bottom(n)).sort((a,b)=>a.x-b.x);
+  for(const other of row) if(x<other.x+widthOf(other)+columnGap && x+nodeWidth>other.x) x=other.x+widthOf(other)+columnGap;
+  const sibling=add(x,n.y,[...n.parents],n.instruction);
+  reveal(sibling);
+  generate(sibling);
 }
 function branch(n,others=[],instruction='') {
   const parents=[n,...others];
@@ -862,6 +877,7 @@ const commands=[
   ['全体を表示','Home',()=>fit()],
   ['選択範囲を表示','Num .',()=>fit(nodes.filter(n=>selected.has(n.id)))],
   ['移動','G',()=>beginTransform('G')],['回転','R',()=>beginTransform('R')],['拡縮','S',()=>beginTransform('S')],
+  ['同じ条件で別の回答を生成','',()=>regenerateSibling(byId(active))],
   ['複製','Shift+D',()=>duplicateSelection()],['縮小表示を切り替える','H',()=>editorKey({code:'KeyH'})],
   ['フレームにまとめる','F',groupSelection],['フレームから外す','Alt+P',ungroupSelection],
   ['削除','Delete',deleteSelection],['元に戻す','Ctrl+Z',()=>restore(undo,redo)],['やり直す','Ctrl+Shift+Z',()=>restore(redo,undo)]
@@ -871,6 +887,7 @@ function findNodes() {
   const term=query.value.trim().toLocaleLowerCase();
   if(commandSearch) {
     for(const [label,shortcut,run] of commands) {
+      if(label==='同じ条件で別の回答を生成'&&!byId(active)?.output) continue;
       if(!(label+' '+shortcut).toLocaleLowerCase().includes(term))continue;
       const item=element('button','command',label);
       item.append(element('kbd','',shortcut));
@@ -915,6 +932,7 @@ function cloneNodes(source,keepInputs,offset={x:0,y:0},commit=true) {
   for(const n of source) {
     const parents=n.parents.filter(id=>ids.has(id)||(keepInputs||n.output)&&byId(id)?.output);
     const copy={id:ids.get(n.id),instruction:n.instruction,output:n.output,
+      ...(n.artifact?.kind==='design'?{artifact:{...n.artifact}}:{}),
       x:n.x+offset.x,y:n.y+offset.y,compact:Boolean(n.compact),width:Number.isFinite(n.width)?Math.min(1200,Math.max(220,n.width)):nodeWidth,parents:parents.map(id=>ids.get(id)??id)};
     nodes.push(copy);render(copy);
   }
@@ -947,6 +965,8 @@ document.addEventListener('paste',e=>{
     Number.isFinite(n.x)&&Number.isFinite(n.y)&&typeof n.instruction==='string'&&typeof n.output==='string'&&
     Array.isArray(n.parents)&&n.parents.every(Number.isSafeInteger))) return;
   if(new Set(source.map(n=>n.id)).size!==source.length) return;
+  const copiedIds=new Set(source.map(n=>n.id));
+  if(source.some(n=>n.output && n.parents.some(id=>!copiedIds.has(id) && !(data.graph===key && byId(id)?.output)))) return;
   // External IDs are meaningful only in their source graph.
   if(data.graph!==key) {
     const ids=new Set(source.map(n=>n.id));
@@ -1288,7 +1308,7 @@ field.oncontextmenu=e=>{
   if(gesture||e.target.closest('input,textarea,.response')) return;
   e.preventDefault();cursor=point(e);
   const n=dropNode(e.target);
-  if(n&&!selected.has(n.id)){selected=new Set([n.id]);active=n.id;paintSelection();}
+  if(n){if(!selected.has(n.id)) selected=new Set([n.id]);active=n.id;paintSelection();}
   openFinder(true,e);
 };
 document.addEventListener('keydown',e=>{

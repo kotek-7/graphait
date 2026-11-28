@@ -22,7 +22,7 @@ export function mergedConversation(sources, lookup) {
 export function createDesignDocuments(lookup, persist, refresh) {
   const jobs=new WeakSet(), errors=new WeakMap();
   async function generate(node) {
-    if(jobs.has(node)) return;
+    if(!node.output||node.artifact?.kind==='design'||jobs.has(node)) return;
     jobs.add(node);errors.delete(node);refresh(node);
     try {
       const response=await fetch('/artifact',{method:'POST',headers:{'Content-Type':'application/json'},
