@@ -21,6 +21,9 @@ function dropNode(target) {
 function canConnect(n,source) {
   return n && !n.output && !pending.has(n.id) && !n.parents.includes(source.id);
 }
+function canMerge(n,source) {
+  return n && n.id!==source.id && Boolean(n.output);
+}
 function clearDragFeedback() {
   hint.hidden=true;
   cards.querySelectorAll('.available,.hovered').forEach(el=>el.classList.remove('available','hovered'));
@@ -75,6 +78,22 @@ function context(n) {
   });
 }
 const pending=new Set();
+const enlarged=element('dialog','enlarged');
+document.body.append(enlarged);
+enlarged.addEventListener('close',()=>{
+  const card=enlarged.querySelector('.card');
+  if(!card) return;
+  cards.append(card);
+  const button=card.querySelector('.expand');
+  setExpandLabel(button,false);
+  button.focus({preventScroll:true});
+});
+function setExpandLabel(button,open) {
+  button.textContent=open?'⤡':'⤢';
+  button.title=open?'グラフに戻る':'ノードを拡大';
+  button.setAttribute('aria-label',button.title);
+  button.setAttribute('aria-expanded',String(open));
+}
 function render(n) {
   const done=Boolean(n.output), busy=pending.has(n.id);
   const card=element('article','card'+(done?'':' draft'));
@@ -82,7 +101,19 @@ function render(n) {
   card.style.left=n.x+'px'; card.style.top=n.y+'px';
   const bar=element('div','bar');
   bar.append(element('small','','#'+String(n.id).padStart(2,'0')),element('strong','',done?'設計ターン':busy?'生成中…':'新しい指示'));
-  bar.onpointerdown=e=>start(e,{kind:'move',node:n});
+  const expand=element('button','expand');
+  setExpandLabel(expand,enlarged.querySelector('.card')?.id===card.id);
+  expand.onclick=()=>{
+    if(enlarged.open) return enlarged.close();
+    enlarged.append(card);
+    enlarged.setAttribute('aria-label','ノード #'+n.id);
+    setExpandLabel(expand,true);
+    enlarged.showModal();
+  };
+  bar.append(expand);
+  bar.onpointerdown=e=>{
+    if(!enlarged.open && !e.target.closest('button')) start(e,{kind:'move',node:n});
+  };
   const inside=element('div','inside');
   inside.append(element('span','tag','指示'));
   if(done) {
@@ -140,19 +171,20 @@ function add(x,y,parents=[]) {
   document.querySelector('#n'+n.id+' textarea').focus({preventScroll:true});
   return n;
 }
-function branch(n) {
-  const x=n.x+388;
-  let y=n.y;
+function branch(n,otherParent) {
+  const parents=otherParent?[n.id,otherParent.id]:[n.id];
+  const x=Math.max(n.x,otherParent?.x??n.x)+388;
+  let y=otherParent?(n.y+otherParent.y)/2:n.y;
   for(const other of nodes.filter(o=>Math.abs(o.x-x)<310).sort((a,b)=>a.y-b.y)) {
     if(y+230>other.y) y=Math.max(y,other.y+document.getElementById('n'+other.id).offsetHeight+35);
   }
-  add(x,y,[n.id]);fit();
+  add(x,y,parents);fit();
 }
 function start(e,action) {
   if(gesture) return;
   e.preventDefault();field.setPointerCapture(e.pointerId);
   if(action.kind==='wire') {
-    for(const n of nodes) if(canConnect(n,action.node)) document.getElementById('n'+n.id).classList.add('available');
+    for(const n of nodes) if(canConnect(n,action.node)||canMerge(n,action.node)) document.getElementById('n'+n.id).classList.add('available');
   }
   gesture={...action,id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:action.node?.x??dx,oy:action.node?.y??dy};
 }
@@ -168,8 +200,9 @@ field.onpointermove=e=>{
     const n=dropNode(target);
     cards.querySelector('.hovered')?.classList.remove('hovered');
     const connect=canConnect(n,g.node);
-    if(connect) target.closest('.card').classList.add('hovered');
-    hint.textContent=connect?'離して文脈に追加':n?'空白か下書きへドラッグ':'離して新しい指示';
+    const merge=canMerge(n,g.node);
+    if(connect||merge) target.closest('.card').classList.add('hovered');
+    hint.textContent=merge?'離して二つの回答から新しい指示':connect?'離して文脈に追加':n?'空白か下書きへドラッグ':'離して新しい指示';
     hint.hidden=false;
     hint.style.left=Math.min(e.clientX+16,innerWidth-hint.offsetWidth-5)+'px';
     hint.style.top=Math.min(e.clientY+16,innerHeight-hint.offsetHeight-5)+'px';
@@ -190,7 +223,8 @@ field.onpointerup=e=>{
     const n=dropNode(target);
     if(canConnect(n,g.node)) {
       n.parents.push(g.node.id);render(n);
-    } else if(Math.hypot(e.clientX-g.sx,e.clientY-g.sy)<4) branch(g.node);
+    } else if(canMerge(n,g.node)) branch(g.node,n);
+    else if(Math.hypot(e.clientX-g.sx,e.clientY-g.sy)<4) branch(g.node);
     else if(target && field.contains(target)&&!target.closest('.card')) {
       const p=point(e);add(p.x,p.y-44,[g.node.id]);
     }
