@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.4.0](https://github.com/kotek-7/graphait/compare/v0.3.0...v0.4.0) (2026-11-28)
+
+
+### Features
+
+* add a key binding registry and dispatcher ([dd52073](https://github.com/kotek-7/graphait/commit/dd520739e24671b3841124034c1bf2d7c33fc755))
+* add input device detection and wheel actions ([2f397ea](https://github.com/kotek-7/graphait/commit/2f397ea3d2dfd3c3d343e278c148e4c09711a926))
+* configure the generation agent from the space header ([7f5ab69](https://github.com/kotek-7/graphait/commit/7f5ab69f634eecf9c26fafd7780a489b2df9be8e))
+* continue and fork Codex threads from graph nodes ([a416218](https://github.com/kotek-7/graphait/commit/a416218cfb4c4845c7383bb224a7583e89135118))
+* define keyboard commands modeled on Codex CLI ([70eb40a](https://github.com/kotek-7/graphait/commit/70eb40ae238d3043a841a52bdcb3d33d85544616))
+* generate graph answers and design documents with Codex CLI ([aca793c](https://github.com/kotek-7/graphait/commit/aca793c139cb922a4679725a6157491e987ec45d))
+* handle key input and show a shortcut guide ([4d3254c](https://github.com/kotek-7/graphait/commit/4d3254c569826657b60b06e61f992d473fbb8ee8))
+* keyboard shortcuts modeled on Codex CLI ([16d7576](https://github.com/kotek-7/graphait/commit/16d7576372b0a0346c1bf987d7b360e568aad9f9))
+* move the selection between nodes by direction ([0cfe7ae](https://github.com/kotek-7/graphait/commit/0cfe7ae1e5d9908a87f3ab2ce573b8a990608fcc))
+* navigate the graph by mouse or trackpad ([aab4f32](https://github.com/kotek-7/graphait/commit/aab4f32b60f20d937ac0eb95fc31552acf3e51d9))
+* navigate the graph by mouse or trackpad ([744130e](https://github.com/kotek-7/graphait/commit/744130e0a3ce1a03f25c19682996a37747cf7039))
+* send a draft with Enter and break lines with Shift+Enter ([71be6cc](https://github.com/kotek-7/graphait/commit/71be6cc425ab083a68a5fc36e5775f871aaea3f8))
+* Space の作成・切替・永続化と生成エージェントの選択を追加 ([4a83717](https://github.com/kotek-7/graphait/commit/4a83717e191bca6671b57f0d87b20a7ca3224642))
+* Space の作成・切替と SQLite による永続化を追加 ([89c99bf](https://github.com/kotek-7/graphait/commit/89c99bfb83189d98b9f996433484d5b41d55e263))
+* support Claude and Codex behind a space generation contract ([2a413d6](https://github.com/kotek-7/graphait/commit/2a413d631b93fed0055063664c760a872094f4b4))
+* グラフの分岐・合流に沿って Codex の回答と設計文書を生成する ([e0b4998](https://github.com/kotek-7/graphait/commit/e0b49988cdb27e635521027c82039708fe534df4))
+
+
+### Bug Fixes
+
+* interrupt Codex turns acknowledged after cancellation ([97ef2d3](https://github.com/kotek-7/graphait/commit/97ef2d377c80a833333ea217fd6ac0f8c09f2d67))
+* 生成結果と Space のエージェントを一括保存 ([8707006](https://github.com/kotek-7/graphait/commit/87070069a2f42ddd3eb587f2aeda91a8daaa4bd1))
+
 ## [0.3.0](https://github.com/kotek-7/graphait/compare/v0.2.0...v0.3.0) (2026-11-28)
 
 
