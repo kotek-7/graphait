@@ -45,7 +45,8 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 262144 or self.headers.get_content_type() != "application/json":
                 raise ValueError
             data = json.loads(self.rfile.read(size))
-            prompt = data["instruction"]
+            prompt = ("対象ノードまでの会話をもとに、日本語の設計文書を作成してください。"
+                      if self.path == "/artifact" else data["instruction"])
             parents = data["context"]
             if not isinstance(prompt, str) or not prompt.strip() or not isinstance(parents, list):
                 raise ValueError
@@ -53,7 +54,8 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/artifact":
                 guidance = ("context は親から子の順に並んだ指示と回答です。最後が対象ノードです。"
                             "parents は参照元の ID です。各枝の決定を反映し、後の修正を優先してください。"
-                            "ツールを使わず、instruction に沿った成果物そのものを Markdown で返してください。")
+                            "会話に基づき、目的と決定した仕様を具体的に記述し、未決事項は確定事項と区別してください。"
+                            "ツールを使わず、設計文書の本文のみを Markdown で返してください。")
             question = guidance + "\n" + json.dumps({"context": parents, "instruction": prompt}, ensure_ascii=False)
             with tempfile.TemporaryDirectory() as directory:
                 answer = Path(directory) / "answer"

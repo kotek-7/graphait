@@ -275,7 +275,7 @@ const artifacts=createArtifactReader(byId,n=>{
   if(button) setArtifactLabel(button,n);
 });
 function setArtifactLabel(button,n) {
-  labelIcon(button,'document',n.artifact?'成果物を開く':'成果物を作成');
+  labelIcon(button,'document',n.artifact?(n.artifact.kind==='design'?'設計文書を開く':'保存文書を開く'):'設計文書を作成');
   button.classList.toggle('ready',Boolean(n.artifact));
 }
 const pending=new Set();

@@ -20,12 +20,12 @@ export function conversationPath(target, lookup) {
 export function createArtifactReader(lookup, persist) {
   const dialog=document.createElement('dialog');
   dialog.className='enlarged artifact-reader';
-  dialog.innerHTML='<form method="dialog" class="bar"><strong></strong><button type="button" class="download-artifact" title="Markdown を保存" aria-label="Markdown を保存">↓</button><button aria-label="閉じる" title="閉じる">×</button></form><div class="inside"><div class="artifact-body"></div><form class="artifact-form"><label>作成する文書<input maxlength="1000" placeholder="例：決定事項をまとめた設計メモ"></label><button>作成</button></form><p role="status"></p></div>';
+  dialog.innerHTML='<form method="dialog" class="bar"><strong></strong><button type="button" class="download-artifact" title="Markdown を保存" aria-label="Markdown を保存">↓</button><button aria-label="閉じる" title="閉じる">×</button></form><div class="inside"><div class="artifact-body"></div><form class="artifact-form"><button>設計文書を作成</button></form><p role="status"></p></div>';
   document.body.append(dialog);
   const title=dialog.querySelector('strong'),body=dialog.querySelector('.artifact-body');
-  const form=dialog.querySelector('.artifact-form'),input=form.querySelector('input'),run=form.querySelector('button');
+  const form=dialog.querySelector('.artifact-form'),run=form.querySelector('button');
   const status=dialog.querySelector('[role=status]');
-  const jobs=new Map(), errors=new Map();
+  const jobs=new Set(), errors=new Map();
   const download=dialog.querySelector('.download-artifact');
   let node;
 
@@ -37,33 +37,33 @@ export function createArtifactReader(lookup, persist) {
   };
   function display() {
     download.hidden=!node.artifact;
-    title.textContent='ノード '+node.id+' の成果物';
+    title.textContent='ノード '+node.id+(node.artifact && node.artifact.kind!=='design'?' の保存文書':' の設計文書');
     dialog.setAttribute('aria-label',title.textContent);
     const busy=jobs.has(node);
-    run.disabled=input.disabled=busy;
-    run.textContent=busy?'作成中…':node.artifact?'作り直す':'作成';
+    run.disabled=busy;
+    run.textContent=busy?'作成中…':node.artifact?.kind==='design'?'設計文書を更新':'設計文書を作成';
     body.replaceChildren();
     if(node.artifact) {
       const article=renderAnswer(node.artifact.markdown);
-      article.setAttribute('aria-label','成果物');
+      article.setAttribute('aria-label',title.textContent);
       body.append(article);
     }
     status.textContent=errors.get(node)??'';
   }
   form.onsubmit=async event=>{
     event.preventDefault();
-    const target=node, brief=input.value.trim();
+    const target=node;
     if(jobs.has(target)) return;
-    jobs.set(target,brief);errors.delete(target);display();
+    jobs.add(target);errors.delete(target);display();
     try {
       const turns=conversationPath(target,lookup);
       const response=await fetch('/artifact',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({instruction:brief||'会話で決まった内容を、単独で読める文書にまとめる。',context:turns})});
+        body:JSON.stringify({context:turns})});
       const data=await response.json();
       if(!response.ok||!data.output) throw Error(data.error||'文書を作成できませんでした。');
       if(lookup(target.id)===target) {
         const previous=target.artifact;
-        target.artifact={brief,markdown:data.output};
+        target.artifact={kind:'design',markdown:data.output};
         try {persist(target);} catch(error) {target.artifact=previous;throw error;}
       }
     } catch(error) {
@@ -77,7 +77,6 @@ export function createArtifactReader(lookup, persist) {
     get open(){return dialog.open;},
     show(target) {
       node=target;
-      input.value=jobs.get(node)??node.artifact?.brief??'';
       display();dialog.showModal();dialog.scrollTop=0;
     }
   };

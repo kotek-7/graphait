@@ -123,8 +123,6 @@ header button,#fit{display:grid;place-items:center;min-height:27px}
 .artifact-reader>.bar{cursor:default;justify-content:space-between}
 .artifact-reader .artifact-form{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .artifact-body:not(:empty){margin-bottom:24px}
-.artifact-form label{display:grid;gap:6px;flex:1;min-width:180px;font-size:14px}
-.artifact-form input{width:100%;padding:8px 10px;background:#25272a;color:inherit;border:1px solid #55575d;border-radius:4px;font:inherit}
 .artifact-form button{min-height:35px}
 .artifact-reader [role=status]:empty{display:none}
 
