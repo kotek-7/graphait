@@ -1,6 +1,7 @@
 import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'path'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
+import { runCodex } from './codex'
 import icon from '../../resources/icon.png?asset'
 
 function createWindow(): void {
@@ -13,7 +14,7 @@ function createWindow(): void {
     ...(process.platform === 'linux' ? { icon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
-      sandbox: false
+      sandbox: true
     }
   })
 
@@ -21,8 +22,9 @@ function createWindow(): void {
     mainWindow.show()
   })
 
+  mainWindow.webContents.on('will-navigate', (event) => event.preventDefault())
   mainWindow.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url)
+    if (/^https?:/i.test(details.url)) void shell.openExternal(details.url)
     return { action: 'deny' }
   })
 
@@ -49,8 +51,29 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window)
   })
 
-  // IPC test
-  ipcMain.on('ping', () => console.log('pong'))
+  for (const [channel, kind] of [
+    ['graphait:generate', 'answer'],
+    ['graphait:document', 'document']
+  ] as const) {
+    ipcMain.handle(channel, async (event, input) => {
+      if (
+        !BrowserWindow.fromWebContents(event.sender) ||
+        event.senderFrame !== event.sender.mainFrame
+      ) {
+        return { error: 'この画面から生成を開始できません。' }
+      }
+      const controller = new AbortController()
+      const cancel = (): void => controller.abort()
+      event.sender.once('destroyed', cancel)
+      try {
+        return await runCodex(input, kind, controller.signal)
+      } catch (error) {
+        return { error: error instanceof Error ? error.message : '生成できませんでした。' }
+      } finally {
+        event.sender.removeListener('destroyed', cancel)
+      }
+    })
+  }
 
   createWindow()
 

@@ -15,7 +15,7 @@ export interface GenerateOutput {
   output: string
 }
 
-// 画面からバックエンドへ頼む窓口。実装は、モックと HTTP（server.py）で差し替える。
+// 画面からバックエンドへ頼む窓口。Electron では preload 経由で Codex CLI を呼び出す。
 // 失敗したときは、利用者に見せてよい日本語の message を持つ Error で reject する。
 export interface GraphaitApi {
   generate: (input: GenerateInput) => Promise<GenerateOutput>

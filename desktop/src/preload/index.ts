@@ -1,22 +1,15 @@
-import { contextBridge } from 'electron'
-import { electronAPI } from '@electron-toolkit/preload'
+import { contextBridge, ipcRenderer } from 'electron'
+import type { GraphaitApi, GenerateOutput } from '../renderer/src/api/types'
 
-// Custom APIs for renderer
-const api = {}
-
-// Use `contextBridge` APIs to expose Electron APIs to
-// renderer only if context isolation is enabled, otherwise
-// just add to the DOM global.
-if (process.contextIsolated) {
-  try {
-    contextBridge.exposeInMainWorld('electron', electronAPI)
-    contextBridge.exposeInMainWorld('api', api)
-  } catch (error) {
-    console.error(error)
-  }
-} else {
-  // @ts-ignore (define in dts)
-  window.electron = electronAPI
-  // @ts-ignore (define in dts)
-  window.api = api
+async function request(channel: string, input: unknown): Promise<GenerateOutput> {
+  const result = await ipcRenderer.invoke(channel, input)
+  if ('error' in result) throw new Error(result.error)
+  return result
 }
+
+const api: GraphaitApi = {
+  generate: (input) => request('graphait:generate', input),
+  createArtifact: (input) => request('graphait:document', input)
+}
+
+contextBridge.exposeInMainWorld('api', api)

@@ -344,3 +344,25 @@ describe('graphStore の表示状態', () => {
     expect(store.getState().nodes).toBe(before)
   })
 })
+
+it('合流ノードの設計文書は対象を含む履歴から一度だけ作る', async () => {
+  const nodes = demo()
+  delete nodes[3].artifact
+  const createArtifact = vi.fn(async () => ({ output: '# 設計' }))
+  const store = createGraphStore(nodes, { generate: vi.fn(), createArtifact })
+  const first = store.getState().generateDocument(4)
+  await store.getState().generateDocument(4)
+  await first
+  store.getState().flip(4)
+  store.getState().flip(4)
+  expect(createArtifact).toHaveBeenCalledTimes(1)
+  expect(createArtifact).toHaveBeenCalledWith({
+    context: nodes.map(({ id, parents, instruction, output }) => ({
+      id,
+      parents,
+      instruction,
+      output
+    }))
+  })
+  expect(store.getState().nodes[3].artifact?.markdown).toBe('# 設計')
+})

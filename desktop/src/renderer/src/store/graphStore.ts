@@ -1,7 +1,7 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import { api } from '../api'
 import type { GraphaitApi } from '../api/types'
-import { generationContext } from '../domain/conversation'
+import { conversationPath, generationContext } from '../domain/conversation'
 import toolLoan from '../domain/fixtures/tool-loan.json'
 import { appendBranch } from '../domain/graph'
 import { CARD_WIDTH, COLUMN_GAP, ROW_GAP, type Position } from '../domain/layout'
@@ -28,6 +28,9 @@ export interface GraphState {
   pending: NodeId[]
   // 生成に失敗したノードの、利用者に見せる message。次に生成を始めるときに消す。
   errors: Record<NodeId, string>
+  generateDocument: (id: NodeId) => Promise<void>
+  flipped: NodeId[]
+  flip: (id: NodeId) => void
   // 合流の参照元を選んでいる間の状態。origin は選択ボタンを押した回答で、常に先頭に入る。
   merge: { origin: NodeId; sources: NodeId[] } | null
   trace: (id: NodeId | null) => void
@@ -92,6 +95,43 @@ export function createGraphStore(
     pending: [],
     errors: {},
     merge: null,
+    flipped: [],
+    flip: (id) => {
+      const showing = get().flipped.includes(id)
+      set((state) => ({
+        flipped: showing ? state.flipped.filter((item) => item !== id) : [...state.flipped, id]
+      }))
+      if (!showing) void get().generateDocument(id)
+    },
+
+    generateDocument: async (id) => {
+      const { nodes, pending } = get()
+      const node = nodes.find((candidate) => candidate.id === id)
+      if (!node?.output || node.artifact || pending.includes(id)) return
+      set((state) => ({ pending: [...state.pending, id], errors: without(state.errors, id) }))
+      try {
+        const context = conversationPath(node, (key) =>
+          nodes.find((candidate) => candidate.id === key)
+        )
+        const { output } = await graphaitApi.createArtifact({ context })
+        set((state) => ({
+          nodes: state.nodes.map((candidate) =>
+            candidate.id === id && !candidate.artifact
+              ? { ...candidate, artifact: { kind: 'design', markdown: output } }
+              : candidate
+          )
+        }))
+      } catch (error) {
+        set((state) => ({
+          errors: {
+            ...state.errors,
+            [id]: error instanceof Error ? error.message : '設計文書を作成できませんでした。'
+          }
+        }))
+      } finally {
+        set((state) => ({ pending: state.pending.filter((key) => key !== id) }))
+      }
+    },
 
     trace: (id) => {
       if (get().traced !== id) set({ traced: id })
