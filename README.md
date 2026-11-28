@@ -7,10 +7,21 @@ Graphait は、AI との設計相談をグラフで進めるツールです。�
 フロントエンドは Electron + React + TypeScript + Tailwind CSS で作っています。ランタイムは [mise](https://mise.jdx.dev/) で管理します。
 
 ```sh
-brew install mise
+# macOS で mise が未導入の場合は brew install mise
 make setup   # Node と pnpm を入れ、依存をインストールする
 make dev     # Electron のウィンドウを開く
 ```
+
+### Ubuntu 24.04 で SUID sandbox エラーが出る場合
+
+`make setup` の後に、次のコマンドをリポジトリ直下で実行します。
+
+```sh
+make setup-sandbox
+make dev
+```
+
+`setup-sandbox` はこのチェックアウトの Electron 実行パスに限り、ユーザー名前空間を許可する AppArmor プロファイルを登録します。登録時に sudo が必要です。Electron の更新などで実行パスが変わった場合は、同じコマンドで登録し直します。[Ubuntu のユーザー名前空間制限](https://documentation.ubuntu.com/release-notes/24.04/#unprivileged-user-namespace-restrictions)
 
 | コマンド | 内容 |
 | --- | --- |
