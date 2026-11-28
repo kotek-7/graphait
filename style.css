@@ -154,3 +154,13 @@ header button,#fit{display:grid;place-items:center;min-height:27px}
 .merge-candidate[aria-pressed=true]{background:#f2c28b12;border-color:transparent}
 .merge-candidate[aria-pressed=true] .icon{visibility:visible;color:#f2c28b}
 .merge-actions[hidden],.merge-candidate[hidden]{display:none}
+
+.space-switcher{position:relative;min-width:0}
+#space-button{display:flex;gap:6px;align-items:center;max-width:100%;background:transparent;border:0;margin:0}
+#space-name,#space-list button{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#spaces{position:fixed;inset:48px auto auto 12px;margin:0;width:min(300px,calc(100vw - 24px));padding:6px;background:#303236;color:inherit;border:1px solid #55575d;border-radius:6px;box-shadow:0 6px 20px #0005}
+#space-list{display:grid;max-height:50dvh;overflow:auto}
+#space-list button{display:block;text-align:left;background:transparent;border:0;margin:0;padding:8px}
+#space-list button:hover,#space-list button[aria-current]{background:#46494e}
+#new-space{display:flex;gap:5px;padding:6px 2px 2px;border-top:1px solid #505358}
+#new-space input{min-width:0;flex:1;padding:7px;color:inherit;background:#222428;border:1px solid #55575d;border-radius:4px;font:inherit}

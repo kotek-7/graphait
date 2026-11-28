@@ -8,11 +8,60 @@ if(new URLSearchParams(location.search).get('history')==='1') {
   const response=await fetch('/history.json',{cache:'no-store'});
   if(response.ok) {
     historyGraph=await response.json();
-    document.querySelector('header span:last-of-type').textContent=historyGraph.title;
-    document.title=historyGraph.title+' · Graphait';
   }
 }
-const previousKey = historyGraph?'graphait.history.'+historyGraph.id:'graphait.design.v1';
+const spacePrefix='graphait.space.name.';
+const defaultSpace='default';
+const historySpace=historyGraph?'history.'+historyGraph.id:null;
+function registerSpace(id,name) {localStorage.setItem(spacePrefix+id,name);}
+if(!localStorage.getItem(spacePrefix+defaultSpace)) registerSpace(defaultSpace,'会話グラフ');
+if(historySpace) registerSpace(historySpace,historyGraph.title);
+const requestedSpace=new URLSearchParams(location.hash.slice(1)).get('space');
+const spaceId=historySpace || (requestedSpace && localStorage.getItem(spacePrefix+requestedSpace)?requestedSpace:defaultSpace);
+const spaceName=localStorage.getItem(spacePrefix+spaceId);
+$('#space-name').textContent=spaceName;
+document.title=spaceName+' · Graphait';
+const previousKey=spaceId===defaultSpace?'graphait.design.v1':
+  spaceId.startsWith('history.')?'graphait.'+spaceId:'graphait.project.'+spaceId;
+function spaceURL(id) {
+  const url=new URL(location.pathname,location.origin);
+  if(id!==defaultSpace) url.hash=new URLSearchParams({space:id});
+  return url;
+}
+function switchSpace(id) {
+  $('#spaces').hidePopover();
+  if(id===spaceId) return;
+  const url=spaceURL(id);
+  // Keep the current document alive until its in-flight results are saved.
+  if(pending.size || nodes.some(n=>designs.jobs.has(n))) window.open(url,'_blank','noopener');
+  else location.assign(url);
+}
+window.addEventListener('hashchange',e=>{
+  const space=url=>new URLSearchParams(new URL(url).hash.slice(1)).get('space');
+  if(space(e.oldURL)!==space(e.newURL)) location.reload();
+});
+function listSpaces() {
+  const list=$('#space-list');
+  list.replaceChildren();
+  for(const key of Object.keys(localStorage).filter(key=>key.startsWith(spacePrefix))) {
+    const id=key.slice(spacePrefix.length);
+    const button=element('button','',localStorage.getItem(key));
+    if(id===spaceId) button.setAttribute('aria-current','page');
+    button.onclick=()=>switchSpace(id);
+    list.append(button);
+  }
+}
+$('#spaces').addEventListener('beforetoggle',e=>{if(e.newState==='open') listSpaces();});
+$('#spaces').addEventListener('keydown',e=>e.stopPropagation());
+$('#new-space').onsubmit=e=>{
+  e.preventDefault();
+  const input=e.currentTarget.elements.name, name=input.value.trim();
+  if(!name) return input.focus();
+  const id=Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(16).padStart(8,'0')).join('');
+  registerSpace(id,name);
+  input.value='';
+  switchSpace(id);
+};
 const samples = [
   {id:1,x:0,y:96,parents:[],instruction:'読書会のテーマを決める方法を考えたい。',output:'**本を選ぶ前に、みんなで話したいことを集めてみましょう。**\n\n1. 読みたい本を一人一冊、持ち寄ります。\n2. その本について、みんなに聞いてみたいことを一つ書きます。\n3. 集まった質問を見ながら、次回のテーマを決めます。'},
   {id:2,x:388,y:0,parents:[1],instruction:'初参加の人も提案しやすくするには？',output:'書くのは本のタイトルと、みんなに聞いてみたいことを一つだけ。名前は書かなくてもよいことにして、当日は進行役が代わりに読み上げます。'},
@@ -34,7 +83,8 @@ if(!Array.isArray(nodes)) {
 }
 if (!Array.isArray(nodes)) {
   try { nodes=JSON.parse(localStorage.getItem(previousKey)); } catch {}
-  if(!Array.isArray(nodes)||!nodes.length) nodes=historyGraph?.nodes??samples;
+  if(!Array.isArray(nodes)||!nodes.length) nodes=historyGraph?.nodes??(spaceId===defaultSpace?samples:
+    [{id:1,x:0,y:0,parents:[],instruction:'',output:''}]);
   needsLayout=true;
 }
 const byId = id => nodes.find(node => node.id === id);
@@ -1331,6 +1381,7 @@ if(needsLayout) {
     y+=Math.max(...row.map(n=>heights.get(n.id)))+80;
   }
   save();undo.length=0;
+  if(!localStorage.getItem(key)) localStorage.setItem(key,saved);
 }
 draw();
 if(historyGraph && nodes.length) {
