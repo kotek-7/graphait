@@ -16,7 +16,9 @@ import { useGraphStore } from '../store/graphStore'
 import { ChatNodeCard, type ChatFlowNode } from './ChatNodeCard'
 import { MergeBar } from './MergeBar'
 import { SaveStatus } from './SaveStatus'
-import { revealViewport } from './viewport'
+import { createDeviceDetector } from './inputDevice'
+import { revealViewport, zoomAt } from './viewport'
+import { wheelAction } from './wheel'
 
 const nodeTypes = { chat: ChatNodeCard }
 
@@ -68,6 +70,7 @@ export function GraphCanvas(): React.JSX.Element {
   const width = useViewportStore((state) => state.width)
   const height = useViewportStore((state) => state.height)
   const laidOut = useRef(false)
+  const container = useRef<HTMLDivElement>(null)
 
   const onNodesChange = useCallback<OnNodesChange<ChatFlowNode>>((changes) => {
     const store = useGraphStore.getState()
@@ -124,8 +127,35 @@ export function GraphCanvas(): React.JSX.Element {
     return () => window.removeEventListener('keydown', cancel)
   }, [merging])
 
+  // ホイールの意味は、マウスかトラックパッドかで変わる。React Flow の標準の割り当てでは
+  // 表せないので、ホイールは自前で受け、視点を直接動かす。
+  useEffect(() => {
+    const element = container.current
+    if (!element) return
+    const detector = createDeviceDetector()
+    const onWheel = (event: WheelEvent): void => {
+      // 下書きの入力欄は、そのままスクロールさせる。
+      const inField = event.target instanceof Element && event.target.closest('textarea')
+      if (inField && !event.ctrlKey && !event.shiftKey) return
+      event.preventDefault()
+      const action = wheelAction(detector.detect(event), event, element.clientHeight)
+      if (!action) return
+      const viewport = getViewport()
+      if (action.type === 'pan') {
+        void setViewport({ ...viewport, x: viewport.x + action.dx, y: viewport.y + action.dy })
+        return
+      }
+      const bounds = element.getBoundingClientRect()
+      const point = { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
+      void setViewport(zoomAt(viewport, action.factor, point))
+    }
+    element.addEventListener('wheel', onWheel, { passive: false })
+    return () => element.removeEventListener('wheel', onWheel)
+  }, [getViewport, setViewport])
+
   return (
     <ReactFlow
+      ref={container}
       nodes={flowNodes}
       edges={edges}
       nodeTypes={nodeTypes}
@@ -135,7 +165,10 @@ export function GraphCanvas(): React.JSX.Element {
       nodesConnectable={false}
       deleteKeyCode={null}
       panOnDrag={[1]}
-      panOnScroll
+      panOnScroll={false}
+      zoomOnScroll={false}
+      zoomOnPinch={false}
+      zoomOnDoubleClick={false}
       selectionOnDrag
     >
       <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} color="#494b50" />
