@@ -776,6 +776,40 @@ function editorKey(e) {
   else return false;
   return true;
 }
+let glideFrame=0;
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function stopGlide() {
+  cancelAnimationFrame(glideFrame);
+  glideFrame=0;
+}
+function recordPan(samples,e) {
+  samples.push({x:e.clientX,y:e.clientY,t:e.timeStamp});
+  while(samples.length>1&&samples[0].t<e.timeStamp-100) samples.shift();
+}
+function releasePan(g,e) {
+  if(!g.dragged||reducedMotion.matches) return;
+  recordPan(g.samples,e);
+  const first=g.samples[0],last=g.samples.at(-1),elapsed=last.t-first.t;
+  if(elapsed<8) return;
+  const vx=(last.x-first.x)/elapsed,vy=(last.y-first.y)/elapsed;
+  const speed=Math.hypot(vx,vy);
+  if(speed<0.12) return;
+  const decay=220,scale=Math.min(1,3/speed);
+  const x=dx,y=dy,start=performance.now();
+  function glide(now) {
+    const remaining=Math.exp(-(now-start)/decay);
+    const travel=scale*decay*(1-remaining);
+    dx=x+vx*travel;dy=y+vy*travel;view();
+    glideFrame=remaining*speed*scale>0.018?requestAnimationFrame(glide):0;
+  }
+  glideFrame=requestAnimationFrame(glide);
+}
+for(const event of ['pointerdown','wheel','keydown']) {
+  document.addEventListener(event,stopGlide,{capture:true,passive:true});
+}
+window.addEventListener('blur',stopGlide);
+document.addEventListener('visibilitychange',stopGlide);
+reducedMotion.addEventListener('change',stopGlide);
 function start(e,action) {
   if(gesture) return;
   e.preventDefault();field.setPointerCapture(e.pointerId);
@@ -783,6 +817,7 @@ function start(e,action) {
     trace(null);
     for(const n of nodes) if(action.reverse?n.output:canConnect(n,action.node)||canMerge(n,action.node)) document.getElementById('n'+n.id).classList.add('available');
   }
+  if(action.kind==='pan'&&e.pointerType==='touch') {action.samples=[];recordPan(action.samples,e);}
   gesture={...action,id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:action.node?.x??dx,oy:action.node?.y??dy};
 }
 // Capture navigation before a socket, editor, or node handles the press.
@@ -815,7 +850,9 @@ field.addEventListener('pointerdown',e=>{
   start(e,{kind:e.ctrlKey?'zoomDrag':'pan',initialZoom:zoom});
 },true);
 field.onpointerdown=e=>{
-  if(gesture || e.button!==0 || e.target.closest('.card,.disconnect')) return;
+  if(gesture || e.button!==0) return;
+  const touchReading=e.pointerType==='touch'&&e.target.closest('.response')&&!e.target.closest('a,button')&&window.getSelection().isCollapsed;
+  if(!touchReading && e.target.closest('.card,.disconnect')) return;
   document.activeElement?.blur();
   start(e,e.pointerType==='touch'?{kind:'pan'}:{kind:'box',previous:new Set(selected),extend:e.shiftKey,subtract:e.ctrlKey});
 };
@@ -911,7 +948,7 @@ field.onpointermove=e=>{
   if(g.kind==='zoomDrag') {
     const r=field.getBoundingClientRect();scaleAt(g.initialZoom*Math.exp((vx-vy)*.007)/zoom,g.sx-r.left,g.sy-r.top);
   }
-  if(g.kind==='pan') {dx=g.ox+vx;dy=g.oy+vy;view();}
+  if(g.kind==='pan') {dx=g.ox+vx;dy=g.oy+vy;if(g.samples) recordPan(g.samples,e);view();}
   if(g.kind==='move'&&g.dragged) {
     const snap=snapping!==e.ctrlKey;
     moveSelection(g,snap?Math.round(vx/zoom/20)*20:vx/zoom,snap?Math.round(vy/zoom/20)*20:vy/zoom);
@@ -920,6 +957,7 @@ field.onpointermove=e=>{
 field.onpointerup=e=>{
   if(!gesture || gesture.id!==e.pointerId) return;
   const g=gesture;gesture=null;
+  if(g.samples) releasePan(g,e);
   if(g.kind==='lasso') lassoSelection(g);
   if(g.kind==='cut') {
     cutStep(g,point(e));
