@@ -201,7 +201,9 @@ document.fonts.addEventListener('loadingdone',()=>{
 function readingPreview(content,expand,label) {
   const frame=element('div','reading-preview');
   const more=element('button','preview-more');
-  labelIcon(more,'expand',label);
+  more.textContent='…';
+  more.title=label;
+  more.setAttribute('aria-label',label);
   more.hidden=true;
   more.setAttribute('aria-haspopup','dialog');
   more.onclick=()=>expand.click();
