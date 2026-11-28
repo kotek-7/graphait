@@ -5,7 +5,7 @@
   "license": "MIT",
   "homepage": "https://github.com/kotek-7/graphait",
   "author": "kotek-7 <62449493+kotek-7@users.noreply.github.com>",
-  "description": "Graphait: AI との設計相談をグラフで進めるデスクトップアプリ",
+  "description": "Graphait: エージェントとの作業をグラフで進める AI コーディングアプリ",
   "main": "./out/main/index.js",
   "scripts": {
     "format": "prettier --write .",

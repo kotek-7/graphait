@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import toolLoan from '../domain/fixtures/tool-loan.json'
+import branchMerge from '../domain/fixtures/branch-merge.json'
 import type { GraphNode } from '../domain/node'
 import { createGraphStore } from '../store/graphStore'
 import type { CommandContext } from './context'
@@ -15,7 +15,7 @@ const demo = (): GraphNode[] => {
     3: [262, 520],
     4: [0, 930]
   }
-  return (structuredClone(toolLoan) as GraphNode[]).map((node) => ({
+  return (structuredClone(branchMerge) as GraphNode[]).map((node) => ({
     ...node,
     x: placed[node.id][0],
     y: placed[node.id][1]

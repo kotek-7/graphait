@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { layoutByDepth } from './layout'
 import type { GraphNode } from './node'
-import toolLoan from './fixtures/tool-loan.json'
+import branchMerge from './fixtures/branch-merge.json'
 
 const node = (id: number, parents: number[] = [], y = 0): GraphNode => ({
   id,
@@ -58,8 +58,8 @@ describe('layoutByDepth', () => {
     expect(() => layoutByDepth([node(1, [9])], options)).toThrow('参照先のノードが見つかりません。')
   })
 
-  it('デモ「ロボ研の工具貸出」は 3 段になる', () => {
-    const positions = layoutByDepth(toolLoan as GraphNode[], options)
+  it('分岐して合流するグラフは 3 段になる', () => {
+    const positions = layoutByDepth(branchMerge as GraphNode[], options)
     expect([1, 2, 3, 4].map((id) => positions.get(id)?.y)).toEqual([0, 250, 250, 500])
   })
 })

@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest'
-import toolLoan from '../domain/fixtures/tool-loan.json'
+import branchMerge from '../domain/fixtures/branch-merge.json'
 import type { GraphNode } from '../domain/node'
 import { createGraphStore } from '../store/graphStore'
 import { attachPersistence } from './attach'
 import { createMemoryRepository, type MemoryRepository } from './memoryRepository'
 import { createWriteQueue } from './writeQueue'
 
-const demo = (): GraphNode[] => structuredClone(toolLoan) as GraphNode[]
+const demo = (): GraphNode[] => structuredClone(branchMerge) as GraphNode[]
 const tick = async (ms = 0): Promise<void> => {
   await vi.advanceTimersByTimeAsync(ms)
 }

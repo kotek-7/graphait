@@ -1,0 +1,38 @@
+[
+  {
+    "id": 1,
+    "parents": [],
+    "x": 0,
+    "y": 0,
+    "instruction": "指示1",
+    "output": "回答1"
+  },
+  {
+    "id": 2,
+    "parents": [1],
+    "x": 1,
+    "y": 0,
+    "instruction": "指示2",
+    "output": "回答2"
+  },
+  {
+    "id": 3,
+    "parents": [1],
+    "x": 2,
+    "y": 0,
+    "instruction": "指示3",
+    "output": "回答3"
+  },
+  {
+    "id": 4,
+    "parents": [2, 3],
+    "x": 3,
+    "y": 0,
+    "instruction": "指示4",
+    "output": "回答4",
+    "artifact": {
+      "kind": "design",
+      "markdown": "設計文書"
+    }
+  }
+]
