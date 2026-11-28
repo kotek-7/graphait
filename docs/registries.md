@@ -1,4 +1,4 @@
-# 📦 Graphait をインストールする
+# Graphait のインストールと更新
 
 [GitHub Releases](https://github.com/kotek-7/graphait/releases) を開き、**Assets** にお使いの OS 用のファイルがあるリリースを選びます。Homebrew や Scoop をお使いなら、下のコマンドからもインストールできます。
 
@@ -39,4 +39,4 @@ gh release download "$TAG" -R kotek-7/graphait --pattern "graphait_*_$(dpkg --pr
 sudo apt install ./graphait_*.deb
 ```
 
-起動すると「ロボ研の工具貸出」が開きます。[サンプルの会話をたどってみよう →](usage.md)
+初めて起動すると「ロボ研の工具貸出」が開きます。[サンプルで試す会話グラフの使い方](usage.md)

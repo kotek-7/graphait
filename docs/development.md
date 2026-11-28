@@ -1,8 +1,8 @@
-# 🛠 Graphait を開発する
+# Graphait の開発者ガイド
 
 Graphait のデスクトップアプリは `desktop/` にあります。Electron、React、TypeScript、Tailwind CSS を使っています。
 
-## 最初のウィンドウを開こう
+## ソースから起動する
 
 Git、Make、[mise](https://mise.jdx.dev/) を用意します。macOS では Homebrew の `brew install mise` で mise をインストールできます。準備ができたら、リポジトリを取得して起動しましょう。
 
@@ -64,7 +64,7 @@ GRAPHAIT_AGENT=claude make dev
 | macOS | Intel、Apple Silicon、Universal（両対応） | .dmg |
 | Linux | x64、Arm64 | .deb、.rpm |
 
-### Homebrew と Scoop にも届ける
+### Homebrew と Scoop の配布設定
 
 GitHub Releases に配布ファイルがそろうと、有効にした配布先のバージョンと SHA-256 を Actions が更新します。
 
