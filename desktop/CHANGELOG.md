@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.3.0](https://github.com/kotek-7/graphait/compare/v0.2.0...v0.3.0) (2026-11-28)
+
+
+### Features
+
+* add header, footer, enlarged view and reference tracing ([c24b979](https://github.com/kotek-7/graphait/commit/c24b979b428a6dd21c6246f15e577a6959197cd4))
+* restore the legacy dark look ([6c9432c](https://github.com/kotek-7/graphait/commit/6c9432c0952bdd5864a30aa6b50586d319941482))
+* restyle nodes with the legacy dark theme ([3289412](https://github.com/kotek-7/graphait/commit/328941229ea514610463670561eb1388d37bd594))
+* track hovered and enlarged nodes in the store ([fd5f2d3](https://github.com/kotek-7/graphait/commit/fd5f2d35209196e5f0ee89a9a485132bcb206748))
+
 ## [0.2.0](https://github.com/kotek-7/graphait/compare/v0.1.0...v0.2.0) (2026-11-28)
 
 
