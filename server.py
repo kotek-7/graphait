@@ -50,9 +50,9 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError
             status, body = 200, {"output": result}
         except (ValueError, KeyError, TypeError):
-            status, body = 400, {"error": "指示と接続元を確認してください。"}
+            status, body = 400, {"error": "指示を読み取れませんでした。入力内容を確認して、もう一度送信してください。"}
         except (OSError, subprocess.SubprocessError):
-            status, body = 502, {"error": "生成できませんでした。Codex CLI のログインと接続を確認し、再実行してください。"}
+            status, body = 502, {"error": "回答を取得できませんでした。接続と Codex のログイン状態を確認して、もう一度送信してください。"}
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.end_headers()

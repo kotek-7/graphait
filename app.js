@@ -13,8 +13,8 @@ if(new URLSearchParams(location.search).get('history')==='1') {
 }
 const previousKey = historyGraph?'graphait.history.'+historyGraph.id:'graphait.design.v1';
 const samples = [
-  {id:1,x:0,y:96,parents:[],instruction:'読書会のテーマを決める方法を考えたい。',output:'**本に添えた問いからテーマを選びます。**\n\n1. 参加者が読みたい本を一冊ずつ持ち寄る。\n2. それぞれが「この本を読んで話したい問い」を一つ書く。\n3. 集まった問いから、次回に話すテーマを決める。'},
-  {id:2,x:388,y:0,parents:[1],instruction:'初参加の人も提案しやすくするには？',output:'本のタイトルと「誰かに聞いてみたいこと」の二項目に絞る。提案は匿名でも受け付け、当日は進行役が読み上げる。'},
+  {id:1,x:0,y:96,parents:[],instruction:'読書会のテーマを決める方法を考えたい。',output:'**本を選ぶ前に、みんなで話したいことを集めてみましょう。**\n\n1. 読みたい本を一人一冊、持ち寄ります。\n2. その本について、みんなに聞いてみたいことを一つ書きます。\n3. 集まった質問を見ながら、次回のテーマを決めます。'},
+  {id:2,x:388,y:0,parents:[1],instruction:'初参加の人も提案しやすくするには？',output:'書くのは本のタイトルと、みんなに聞いてみたいことを一つだけ。名前は書かなくてもよいことにして、当日は進行役が代わりに読み上げます。'},
   {id:3,x:388,y:325,parents:[1],instruction:'投票を使わない方法も考えたい。',output:''}
 ];
 const key=previousKey+'.vertical';
@@ -115,7 +115,7 @@ function draw() {
 function addDisconnect(line,node,parentId) {
   const point=line.getPointAtLength(line.getTotalLength()/2);
   const group=document.createElementNS(line.namespaceURI,'g');
-  const label='接続を外す：#'+parentId+' → #'+node.id;
+  const label='ノード '+parentId+' と '+node.id+' の接続を外す';
   group.setAttribute('class','disconnect');
   group.setAttribute('tabindex','0');
   group.setAttribute('role','button');
@@ -239,15 +239,15 @@ async function generate(n) {
     const data=await response.json();
     if(!response.ok) throw Error(data.error);
     n.output=data.output; save();
-  } catch(error) { n.error=error.message; }
+  } catch(error) { n.error=error instanceof TypeError || error instanceof SyntaxError?'サーバーに接続できませんでした。もう一度送信してください。':error.message; }
   finally { pending.delete(n.id); render(n);draw(); delete n.error; }
 }
 function followUp(n) {
   const box=element('input','follow-up');
   box.type='text';
-  box.setAttribute('aria-label','ノード #'+n.id+' からの次の指示');
+  box.setAttribute('aria-label','ノード '+n.id+' の回答に続けて指示を入力');
   box.disabled=!n.output;
-  box.placeholder=box.disabled?'回答後に次の指示を入力':'次の指示を入力　↵';
+  box.placeholder=box.disabled?'回答が届くと入力できます':'次の指示を入力　↵';
   box.enterKeyHint='send';
   box.onkeydown=e=>{
     if(e.key!=='Enter' || e.isComposing || e.keyCode===229 || e.repeat) return;
@@ -283,7 +283,7 @@ function render(n) {
   card.style.left=n.x+'px'; card.style.top=n.y+'px';
   const bar=element('div','bar');
   bar.append(icon(busy?'wait':'prompt'),element('small','','#'+String(n.id).padStart(2,'0')));
-  bar.title=busy?'生成中':done?'設計ターン':'下書き';
+  bar.title=busy?'回答を作成中':done?'回答':'下書き';
   const expand=element('button','expand');
   setExpandLabel(expand,enlarged.querySelector('.card')?.id===card.id);
   expand.onclick=()=>{
@@ -314,16 +314,16 @@ function render(n) {
 
   if(done) {
     inside.append(
-      readingPreview(element('p','copy question',n.instruction),expand,'指示の全文を表示'),
-      readingPreview(renderAnswer(n.output),expand,'回答の全文を表示')
+      readingPreview(element('p','copy question',n.instruction),expand,'指示の続きを読む'),
+      readingPreview(renderAnswer(n.output),expand,'回答の続きを読む')
     );
   } else {
     const input=element('textarea','');
-    input.placeholder='この文脈で考えたいこと…';
+    input.placeholder='質問や指示を入力';
     input.value=n.instruction; input.disabled=busy;
     input.oninput=()=>{n.instruction=input.value; save();};
-    const run=element('button','run',busy?'生成中…':'回答を生成');
-    labelIcon(run,busy?'wait':'send',busy?'生成中':'回答を生成');
+    const run=element('button','run');
+    labelIcon(run,busy?'wait':'send',busy?'回答を作成中':'指示を送信');
     run.disabled=busy;
     run.onclick=async()=>{
       if(!input.value.trim()) return input.focus();
@@ -335,19 +335,19 @@ function render(n) {
   const bottom=element('div','node-bottom');
   const count=element('span','context-count');
   count.setAttribute('role','img');
-  count.setAttribute('aria-label','接続元 '+n.parents.length+' 件');
+  count.setAttribute('aria-label','参照する回答は'+n.parents.length+'件');
   count.append(icon('links'),String(n.parents.length));
   bottom.append(count,followUp(n));
   inside.append(bottom); card.append(bar,inside);
   if(!done || n.parents.length) {
-    const socket=element('button','socket input'); socket.title='接続元の入力'; socket.dataset.target=n.id;
+    const socket=element('button','socket input'); socket.title='このノードが参照する回答'; socket.dataset.target=n.id;
     if(!done&&!busy&&!n.parents.length) socket.onpointerdown=e=>{
       if(e.button===0) start(e,{kind:'wire',node:n,end:point(e),reverse:true});
     };
     card.append(socket);
   }
   if(done) {
-    const socket=element('button','socket output');socket.title='ドラッグで接続・分岐';
+    const socket=element('button','socket output');socket.title='ドラッグしてこの回答を引き継ぐ';
     socket.onpointerdown=e=>{if(e.button===0) start(e,{kind:'wire',node:n,end:point(e)});};
     socket.onclick=e=>{if(e.detail===0) branch(n);};
     card.append(socket);
@@ -536,8 +536,8 @@ $('#minus').onclick=()=>scaleAt(.8,field.clientWidth/2,field.clientHeight/2);
 $('#plus').onclick=()=>scaleAt(1.25,field.clientWidth/2,field.clientHeight/2);
 $('#add').onclick=()=>add((field.clientWidth/2-dx)/zoom-150,(field.clientHeight/2-dy)/zoom-90);
 labelIcon($('#guide-button'),'help','操作ガイド');
-labelIcon($('#fit'),'fit','全体表示');
-labelIcon($('#add'),'plus','新規ノード');
+labelIcon($('#fit'),'fit','グラフ全体を表示');
+labelIcon($('#add'),'plus','ノードを追加');
 nodes.forEach(render);
 if(needsLayout) {
   const depth=new Map();
