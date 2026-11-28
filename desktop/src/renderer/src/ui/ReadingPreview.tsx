@@ -8,7 +8,7 @@ export function ReadingPreview({
   onExpand,
   children
 }: {
-  maxHeight: number
+  maxHeight: number | '100%'
   label: string
   onExpand: () => void
   children: React.ReactNode
@@ -25,11 +25,12 @@ export function ReadingPreview({
     check()
     const observer = new ResizeObserver(check)
     observer.observe(inner)
+    observer.observe(outer)
     return () => observer.disconnect()
   }, [])
 
   return (
-    <div className="relative">
+    <div className={maxHeight === '100%' ? 'relative min-h-0 flex-1' : 'relative'}>
       <div ref={frame} className="overflow-hidden" style={{ maxHeight }}>
         <div ref={content}>{children}</div>
       </div>

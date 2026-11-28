@@ -3,6 +3,7 @@ import { CARD_WIDTH } from '../domain/layout'
 import type { GraphNode } from '../domain/node'
 import { useGraphStore } from '../persistence'
 import { Answer } from './Answer'
+import { DocumentFace } from './DocumentControls'
 import { DraftEditor } from './DraftEditor'
 import { FollowUp } from './FollowUp'
 import { Icon } from './Icon'
@@ -39,7 +40,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
   const trace = useGraphStore((state) => state.trace)
   const enlarge = useGraphStore((state) => state.enlarge)
   const flipped = useGraphStore((state) => state.flipped.includes(chat.id))
-  const flip = useGraphStore((state) => state.flip)
+  const onRoute = useGraphStore((state) => state.documentRoute?.has(chat.id))
   const picking = role !== 'none'
 
   const outline =
@@ -53,9 +54,10 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
 
   return (
     <article
+      data-document-node
       style={{ width: CARD_WIDTH }}
       className={`relative rounded-[7px] border bg-card shadow-[0_4px_12px_#0004] ${
-        isSource ? 'border-source' : 'border-card-line'
+        onRoute ? 'border-[#edbf8a]' : isSource ? 'border-source' : 'border-card-line'
       } ${outline} ${picking && draft ? 'opacity-50' : ''}`}
       onPointerEnter={() => trace(chat.id)}
       onPointerLeave={() => trace(null)}
@@ -68,7 +70,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
       <div inert={picking}>
         <header
           className={`flex cursor-grab items-center gap-2 rounded-t-[6px] px-2.5 py-1.5 ${
-            draft ? 'bg-bar-draft' : 'bg-bar'
+            draft ? 'bg-bar-draft' : flipped ? 'bg-[#635443]' : 'bg-bar'
           }`}
         >
           <Icon
@@ -78,71 +80,59 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           <small className="font-mono text-[11px] tracking-[0.08em] text-[#dedfe0] tabular-nums">
             #{String(chat.id).padStart(2, '0')}
           </small>
+          {flipped && <span className="text-xs text-[#f0d4ac]">設計文書</span>}
           {!draft && (
-            <button
-              type="button"
-              className={`nodrag ml-auto ${ghostButtonClass}`}
-              title={flipped ? '回答に戻る' : '設計文書を開く'}
-              aria-pressed={flipped}
-              onClick={() => flip(chat.id)}
-            >
-              <Icon name={flipped ? 'prompt' : 'document'} />
-            </button>
-          )}
-          {!draft && (!flipped || chat.artifact) && (
             <button
               type="button"
               title="ノードを拡大"
               aria-label="ノードを拡大"
               aria-haspopup="dialog"
-              className={`nodrag ${ghostButtonClass}`}
+              className={`nodrag ml-auto ${ghostButtonClass}`}
               onClick={() => enlarge(chat.id)}
             >
               <Icon name="expand" />
             </button>
           )}
         </header>
-        <div className="flex flex-col gap-3 p-[13px]">
-          {draft ? (
-            <DraftEditor node={chat} busy={busy} />
-          ) : flipped ? (
-            chat.artifact ? (
-              <ReadingPreview
-                maxHeight={320}
-                label="設計文書の続きを読む"
-                onExpand={() => enlarge(chat.id)}
-              >
-                <Answer source={chat.artifact.markdown} label="設計文書" />
-              </ReadingPreview>
-            ) : busy ? (
-              <span role="status">設計文書を作成中…</span>
-            ) : null
-          ) : (
-            <>
-              <ReadingPreview
-                maxHeight={250}
-                label="指示の続きを読む"
-                onExpand={() => enlarge(chat.id)}
-              >
-                <p className="nodrag cursor-text border-b border-divider pb-2.5 text-[0.87em] leading-[1.55] font-medium whitespace-pre-wrap text-ink-question select-text">
-                  {chat.instruction}
-                </p>
-              </ReadingPreview>
-              <ReadingPreview
-                maxHeight={320}
-                label="回答の続きを読む"
-                onExpand={() => enlarge(chat.id)}
-              >
-                <Answer source={chat.output} label="AI の回答" />
-              </ReadingPreview>
-            </>
+        <div className="relative perspective-[1200px]">
+          <div
+            inert={flipped}
+            className={`flex flex-col gap-3 p-[13px] backface-hidden motion-safe:transition-transform motion-safe:duration-[280ms] ${flipped ? '-rotate-y-180' : ''}`}
+          >
+            {draft ? (
+              <DraftEditor node={chat} busy={busy} />
+            ) : (
+              <>
+                <ReadingPreview
+                  maxHeight={250}
+                  label="指示の続きを読む"
+                  onExpand={() => enlarge(chat.id)}
+                >
+                  <p className="nodrag cursor-text border-b border-divider pb-2.5 text-[0.87em] leading-[1.55] font-medium whitespace-pre-wrap text-ink-question select-text">
+                    {chat.instruction}
+                  </p>
+                </ReadingPreview>
+                <ReadingPreview
+                  maxHeight={320}
+                  label="回答の続きを読む"
+                  onExpand={() => enlarge(chat.id)}
+                >
+                  <Answer source={chat.output} label="AI の回答" />
+                </ReadingPreview>
+              </>
+            )}
+            {error && draft && (
+              <p role="alert" className="text-error">
+                {error}
+              </p>
+            )}
+            <FollowUp node={chat} />
+          </div>
+          {flipped && (
+            <div className="absolute inset-0 p-[13px]">
+              <DocumentFace node={chat} preview />
+            </div>
           )}
-          {error && (draft || flipped) && (
-            <p role="alert" className="text-error">
-              {error}
-            </p>
-          )}
-          {!flipped && <FollowUp node={chat} />}
         </div>
       </div>
       {(role === 'candidate' || role === 'picked') && !draft && (
