@@ -187,10 +187,19 @@ function setExpandLabel(button,open) {
   button.setAttribute('aria-expanded',String(open));
 }
 function updatePreview(content) {
-  const clipped=[content,...content.querySelectorAll('pre,.table-scroll')].some(
-    el=>el.scrollHeight>el.clientHeight || el.scrollWidth>el.clientWidth
-  );
-  content.nextElementSibling.hidden=!clipped;
+  const frame=content.parentElement, more=content.nextElementSibling;
+  const vertical=content.scrollHeight>content.clientHeight;
+  const edge=[...content.querySelectorAll('pre,.table-scroll'),content].find(el=>el.scrollWidth>el.clientWidth);
+  frame.querySelector('.cut-edge')?.classList.remove('cut-edge');
+  frame.dataset.cut=vertical?'bottom':edge?'right':'';
+  more.hidden=!vertical&&!edge;
+  more.style.bottom='';
+  if(edge&&!vertical) {
+    edge.classList.add('cut-edge');
+    // Rectangles are in screen pixels; the button is positioned in canvas units.
+    const bounds=frame.getBoundingClientRect(), block=edge.getBoundingClientRect();
+    more.style.bottom=Math.max(0,(bounds.bottom-block.bottom)/zoom)+'px';
+  }
 }
 const previewSizes=new ResizeObserver(entries=>{
   for(const {target} of entries) if(cards.contains(target)) updatePreview(target);
