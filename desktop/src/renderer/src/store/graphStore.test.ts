@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import type { GraphaitApi } from '../api/types'
 import { createGraphStore } from './graphStore'
 import type { GraphNode } from '../domain/node'
 import toolLoan from '../domain/fixtures/tool-loan.json'
@@ -174,5 +175,150 @@ describe('graphStore の読み込み', () => {
     const store = createGraphStore(demo())
     store.getState().applyLayout(new Map())
     expect(store.getState().needsLayout).toBe(false)
+  })
+})
+
+// 呼び出し口を差し替えて、生成の流れを確かめる。
+function controllableApi(): {
+  api: GraphaitApi
+  generate: ReturnType<typeof vi.fn>
+  resolve: (output: string) => void
+  reject: (message: string) => void
+} {
+  let settle: { resolve: (v: { output: string }) => void; reject: (e: Error) => void } | undefined
+  const generate = vi.fn(
+    () =>
+      new Promise<{ output: string }>((resolve, reject) => {
+        settle = { resolve, reject }
+      })
+  )
+  return {
+    api: { generate, createArtifact: async () => ({ output: '' }) },
+    generate,
+    resolve: (output) => settle?.resolve({ output }),
+    reject: (message) => settle?.reject(new Error(message))
+  }
+}
+
+const settled = (): Promise<void> => new Promise((done) => setTimeout(done, 0))
+
+describe('graphStore の生成', () => {
+  it('generate は親の履歴を添えて呼び出し、返った回答をノードへ入れる', async () => {
+    const fake = controllableApi()
+    const store = createGraphStore(demo(), fake.api)
+    const id = store.getState().branch([4], '次は？')
+    const done = store.getState().generate(id)
+    expect(store.getState().pending).toEqual([id])
+    expect(fake.generate).toHaveBeenCalledOnce()
+    const input = fake.generate.mock.calls[0][0]
+    expect(input.instruction).toBe('次は？')
+    expect(input.context.map((item: { id?: number }) => item.id)).toEqual([1, 2, 3, 4])
+    fake.resolve('回答が届いた')
+    await done
+    expect(store.getState().nodes.find((n) => n.id === id)?.output).toBe('回答が届いた')
+    expect(store.getState().pending).toEqual([])
+  })
+
+  it('生成中のノードにもう一度頼んでも、呼び出しは増えない', async () => {
+    const fake = controllableApi()
+    const store = createGraphStore(demo(), fake.api)
+    const id = store.getState().branch([4], 'x')
+    void store.getState().generate(id)
+    await store.getState().generate(id)
+    expect(fake.generate).toHaveBeenCalledOnce()
+  })
+
+  it('回答済みのノードには何もしない', async () => {
+    const fake = controllableApi()
+    const store = createGraphStore(demo(), fake.api)
+    await store.getState().generate(4)
+    expect(fake.generate).not.toHaveBeenCalled()
+  })
+
+  it('失敗したら message を残し、下書きのまま待機を終える', async () => {
+    const fake = controllableApi()
+    const store = createGraphStore(demo(), fake.api)
+    const id = store.getState().branch([4], 'x')
+    const done = store.getState().generate(id)
+    fake.reject('サーバーに接続できませんでした。')
+    await done
+    const state = store.getState()
+    expect(state.errors[id]).toBe('サーバーに接続できませんでした。')
+    expect(state.nodes.find((n) => n.id === id)?.output).toBe('')
+    expect(state.pending).toEqual([])
+  })
+
+  it('もう一度生成を始めると、前のエラーを消す', async () => {
+    const fake = controllableApi()
+    const store = createGraphStore(demo(), fake.api)
+    const id = store.getState().branch([4], 'x')
+    const first = store.getState().generate(id)
+    fake.reject('失敗')
+    await first
+    const second = store.getState().generate(id)
+    expect(store.getState().errors[id]).toBeUndefined()
+    fake.resolve('今度は届いた')
+    await second
+    expect(store.getState().nodes.find((n) => n.id === id)?.output).toBe('今度は届いた')
+  })
+
+  it('参照先が見つからないときは、呼び出さずにエラーにする', async () => {
+    const fake = controllableApi()
+    const store = createGraphStore(
+      [{ id: 1, parents: [9], instruction: 'x', output: '', x: 0, y: 0 }],
+      fake.api
+    )
+    await store.getState().generate(1)
+    expect(fake.generate).not.toHaveBeenCalled()
+    expect(store.getState().errors[1]).toBe('参照先の回答が見つかりません。')
+  })
+
+  it('send は子を足して、そのまま生成を始める', async () => {
+    const fake = controllableApi()
+    const store = createGraphStore(demo(), fake.api)
+    const id = store.getState().send([4], '続けて')
+    expect(store.getState().nodes.find((n) => n.id === id)?.parents).toEqual([4])
+    expect(store.getState().pending).toEqual([id])
+    fake.resolve('回答')
+    await settled()
+    expect(store.getState().nodes.find((n) => n.id === id)?.output).toBe('回答')
+  })
+
+  it('合流は、指示があれば生成を始め、空なら下書きのままにする', async () => {
+    const fake = controllableApi()
+    const store = createGraphStore(demo(), fake.api)
+    store.getState().startMerge(2)
+    store.getState().toggleMergeSource(3)
+    store.getState().confirmMerge()
+    expect(fake.generate).not.toHaveBeenCalled()
+
+    store.getState().setFollowUp(2, '合わせて')
+    store.getState().startMerge(2)
+    store.getState().toggleMergeSource(3)
+    const id = store.getState().confirmMerge()
+    expect(fake.generate).toHaveBeenCalledOnce()
+    expect(store.getState().pending).toEqual([id])
+  })
+
+  it('submitDraft は入力中の指示を下書きに確定して、生成を始める', async () => {
+    const fake = controllableApi()
+    const store = createGraphStore(demo(), fake.api)
+    const id = store.getState().branch([4], '')
+    store.getState().setDraftText(id, '  書き直した指示  ')
+    store.getState().submitDraft(id)
+    expect(store.getState().nodes.find((n) => n.id === id)?.instruction).toBe('書き直した指示')
+    expect(store.getState().draftTexts[id]).toBeUndefined()
+    expect(fake.generate.mock.calls[0][0].instruction).toBe('書き直した指示')
+  })
+
+  it('指示が空の下書きは送れない。回答済みのノードの指示は変えられない', () => {
+    const fake = controllableApi()
+    const store = createGraphStore(demo(), fake.api)
+    const id = store.getState().branch([4], '')
+    store.getState().submitDraft(id)
+    store.getState().setDraftText(4, '書き換えたい')
+    store.getState().submitDraft(4)
+    expect(fake.generate).not.toHaveBeenCalled()
+    expect(store.getState().nodes.find((n) => n.id === 4)?.instruction).not.toBe('書き換えたい')
   })
 })

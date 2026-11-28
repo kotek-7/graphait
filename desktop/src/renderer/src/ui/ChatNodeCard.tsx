@@ -3,6 +3,7 @@ import { CARD_WIDTH } from '../domain/layout'
 import type { GraphNode } from '../domain/node'
 import { useGraphStore } from '../store/graphStore'
 import { Answer } from './Answer'
+import { DraftEditor } from './DraftEditor'
 import { FollowUp } from './FollowUp'
 import { Icon } from './Icon'
 
@@ -22,6 +23,8 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
     return state.merge.sources.includes(chat.id) ? 'picked' : 'candidate'
   })
   const toggleMergeSource = useGraphStore((state) => state.toggleMergeSource)
+  const busy = useGraphStore((state) => state.pending.includes(chat.id))
+  const error = useGraphStore((state) => state.errors[chat.id])
   const picking = role !== 'none'
 
   const border =
@@ -47,15 +50,27 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
       )}
       <div inert={picking} className="flex flex-col gap-3 p-4">
         <header
-          className={`text-xs font-medium tabular-nums ${
+          className={`flex items-center gap-1.5 text-xs font-medium tabular-nums ${
             draft ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-500 dark:text-zinc-400'
           }`}
         >
+          {busy && (
+            <Icon name="wait" className="size-3.5 animate-spin motion-reduce:animate-none" />
+          )}
           #{String(chat.id).padStart(2, '0')}
         </header>
-        <p className="nodrag cursor-text text-sm leading-relaxed font-medium whitespace-pre-wrap text-zinc-600 select-text dark:text-zinc-300">
-          {chat.instruction}
-        </p>
+        {draft ? (
+          <DraftEditor node={chat} busy={busy} />
+        ) : (
+          <p className="nodrag cursor-text text-sm leading-relaxed font-medium whitespace-pre-wrap text-zinc-600 select-text dark:text-zinc-300">
+            {chat.instruction}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">
+            {error}
+          </p>
+        )}
         {!draft && <Answer source={chat.output} label="AI の回答" />}
         <FollowUp node={chat} />
       </div>
