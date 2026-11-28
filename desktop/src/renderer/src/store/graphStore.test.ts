@@ -344,3 +344,47 @@ describe('graphStore の表示状態', () => {
     expect(store.getState().nodes).toBe(before)
   })
 })
+
+it('合流ノードの設計文書は対象を含む履歴から一度だけ作る', async () => {
+  const nodes = demo()
+  delete nodes[3].artifact
+  const createArtifact = vi.fn(async () => ({ output: '# 設計' }))
+  const store = createGraphStore(nodes, { generate: vi.fn(), createArtifact })
+  const first = store.getState().generateDocument(4)
+  await store.getState().generateDocument(4)
+  await first
+  store.getState().flip(4)
+  store.getState().flip(4)
+  expect(createArtifact).toHaveBeenCalledTimes(1)
+  expect(createArtifact).toHaveBeenCalledWith({
+    context: nodes.map(({ id, parents, instruction, output }) => ({
+      id,
+      parents,
+      instruction,
+      output
+    }))
+  })
+  expect(store.getState().nodes[3].artifact?.markdown).toBe('# 設計')
+})
+
+it('Codex の親から継続し、合流では別の枝と言及だけを追加する', async () => {
+  const nodes = demo()
+  const parent = { threadId: 'origin', turnId: 'two' }
+  const other = { threadId: 'other', turnId: 'three' }
+  nodes[1].codex = parent
+  nodes[2].codex = other
+  const codex = { threadId: 'new', turnId: 'child' }
+  const generate = vi.fn<GraphaitApi['generate']>().mockResolvedValue({ output: '回答', codex })
+  const store = createGraphStore(nodes, { generate, createArtifact: vi.fn() })
+  const linear = store.getState().branch([2], '続き')
+  await store.getState().generate(linear)
+  expect(generate).toHaveBeenLastCalledWith({ instruction: '続き', parent, context: [] })
+  expect(store.getState().nodes.at(-1)?.codex).toEqual(codex)
+  const merge = store.getState().branch([2, 3, 1], 'まとめ')
+  await store.getState().generate(merge)
+  const { context } = generate.mock.lastCall![0]
+  expect(context).toEqual([
+    expect.objectContaining({ id: 3, codex: other }),
+    { mention: 1, instruction: nodes[0].instruction, output: nodes[0].output }
+  ])
+})

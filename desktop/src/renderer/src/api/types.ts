@@ -1,21 +1,27 @@
-import type { ContextItem, Turn } from '../domain/conversation'
+import type { CodexTurn } from '../domain/node'
+import type { Mention, Turn } from '../domain/conversation'
+
+export type GenerationContext = (Turn & { codex?: CodexTurn }) | Mention
 
 export interface GenerateInput {
   instruction: string
-  // 親から子の順の履歴と、明示的に選ばれた回答の再掲。generationContext の結果をそのまま渡す。
-  context: ContextItem[]
+  parent?: CodexTurn
+  // 親のスレッドに含まれない履歴と、明示的に選んだ祖先への言及。
+  context: GenerationContext[]
 }
 
 export interface ArtifactInput {
-  // 対象ノードまでの履歴。最後が対象ノード。conversationPath の結果をそのまま渡す。
+  parent?: CodexTurn
+  // Codex のターンを持たない旧ノードでは、対象までの会話を渡す。
   context: Turn[]
 }
 
 export interface GenerateOutput {
+  codex?: CodexTurn
   output: string
 }
 
-// 画面からバックエンドへ頼む窓口。実装は、モックと HTTP（server.py）で差し替える。
+// 画面からバックエンドへ頼む窓口。Electron では preload 経由で Codex CLI を呼び出す。
 // 失敗したときは、利用者に見せてよい日本語の message を持つ Error で reject する。
 export interface GraphaitApi {
   generate: (input: GenerateInput) => Promise<GenerateOutput>

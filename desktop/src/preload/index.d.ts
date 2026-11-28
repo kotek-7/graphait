@@ -1,8 +1,7 @@
-import { ElectronAPI } from '@electron-toolkit/preload'
+import type { GraphaitApi } from '../renderer/src/api/types'
 
 declare global {
   interface Window {
-    electron: ElectronAPI
-    api: unknown
+    api: GraphaitApi
   }
 }

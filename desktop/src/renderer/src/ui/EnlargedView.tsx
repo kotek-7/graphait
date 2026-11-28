@@ -10,6 +10,7 @@ import { ghostButtonClass } from './styles'
 export function EnlargedView(): React.JSX.Element {
   const id = useGraphStore((state) => state.enlarged)
   const node = useGraphStore((state) => state.nodes.find((candidate) => candidate.id === id))
+  const flipped = useGraphStore((state) => id !== null && state.flipped.includes(id))
   const enlarge = useGraphStore((state) => state.enlarge)
   const { zoom } = useViewport()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -56,8 +57,11 @@ export function EnlargedView(): React.JSX.Element {
             <p className="border-b border-divider pb-2.5 text-[0.87em] leading-[1.55] font-medium whitespace-pre-wrap text-ink-question">
               {node.instruction}
             </p>
-            <Answer source={node.output} label="AI の回答" />
-            <FollowUp node={node} onSent={() => enlarge(null)} />
+            <Answer
+              source={flipped && node.artifact ? node.artifact.markdown : node.output}
+              label={flipped ? '設計文書' : 'AI の回答'}
+            />
+            {!flipped && <FollowUp node={node} onSent={() => enlarge(null)} />}
           </div>
         </div>
       )}

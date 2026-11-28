@@ -5,3 +5,5 @@ LICENSE.md
 tsconfig.json
 tsconfig.*.json
 CHANGELOG.md
+
+src/main/codex-protocol.d.ts
