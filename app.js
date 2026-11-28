@@ -11,9 +11,10 @@ try { nodes = JSON.parse(localStorage.getItem(key)); } catch {}
 if (!Array.isArray(nodes) || !nodes.length) nodes = samples;
 const byId = id => nodes.find(node => node.id === id);
 const save = () => localStorage.setItem(key, JSON.stringify(nodes));
-const hint=element('div','drag-hint');
-hint.hidden=true;
-document.body.append(hint);
+const preview=element('div','draft-preview');
+preview.hidden=true;
+preview.setAttribute('aria-hidden','true');
+world.append(preview);
 function dropNode(target) {
   const card=target?.closest('.card');
   return card && byId(Number(card.id.slice(1)));
@@ -25,7 +26,7 @@ function canMerge(n,source) {
   return n && n.id!==source.id && Boolean(n.output);
 }
 function clearDragFeedback() {
-  hint.hidden=true;
+  preview.hidden=true;
   cards.querySelectorAll('.available,.hovered').forEach(el=>el.classList.remove('available','hovered'));
 }
 let zoom = 1, dx = 0, dy = 0, gesture;
@@ -78,9 +79,12 @@ function draw() {
     const line=curve(parent.x+300,parent.y+44,n.x,n.y+44,n.id);
     if(!n.output && !pending.has(n.id)) addDisconnect(line,n,id);
   }
-  if(gesture?.kind==='wire') {
+  if(gesture?.kind==='wire'&&gesture.dragged) {
     const n=gesture.node;
-    if(gesture.reverse) curve(gesture.end.x,gesture.end.y,n.x,n.y+44);
+    if(gesture.proposal?.position) {
+      const {parents,position}=gesture.proposal;
+      for(const parent of parents) curve(parent.x+300,parent.y+44,position.x,position.y+44).classList.add('proposed');
+    } else if(gesture.reverse) curve(gesture.end.x,gesture.end.y,n.x,n.y+44);
     else curve(n.x+300,n.y+44,gesture.end.x,gesture.end.y);
   }
   updateTrace();
@@ -297,14 +301,17 @@ function add(x,y,parents=[],instruction='') {
   document.querySelector('#n'+n.id+' textarea').focus({preventScroll:true});
   return n;
 }
-function branch(n,otherParent,instruction='') {
-  const parents=otherParent?[n.id,otherParent.id]:[n.id];
+function branchPosition(n,otherParent) {
   const x=Math.max(n.x,otherParent?.x??n.x)+388;
   let y=otherParent?(n.y+otherParent.y)/2:n.y;
   for(const other of nodes.filter(o=>Math.abs(o.x-x)<310).sort((a,b)=>a.y-b.y)) {
     if(y+230>other.y) y=Math.max(y,other.y+document.getElementById('n'+other.id).offsetHeight+35);
   }
-  const child=add(x,y,parents,instruction);
+  return {x,y};
+}
+function branch(n,otherParent,instruction='') {
+  const {x,y}=branchPosition(n,otherParent);
+  const child=add(x,y,otherParent?[n.id,otherParent.id]:[n.id],instruction);
   reveal(child);
   return child;
 }
@@ -361,25 +368,40 @@ function moveSelection(g,x,y) {
   }
   draw();
 }
+function wireProposal(g,e) {
+  const target=document.elementFromPoint(e.clientX,e.clientY);
+  if(!target||!field.contains(target)) return null;
+  const node=dropNode(target);
+  if(g.reverse) {
+    return node?.output&&canConnect(g.node,node)?{draft:g.node,source:node,hover:node}:null;
+  }
+  if(canConnect(node,g.node)) return {draft:node,source:g.node,hover:node};
+  if(canMerge(node,g.node)) return {parents:[g.node,node],position:branchPosition(g.node,node),hover:node};
+  if(node) return null;
+  const {x,y}=point(e);
+  return {parents:[g.node],position:{x,y:y-44}};
+}
 field.onpointermove=e=>{
   if(!gesture || gesture.id!==e.pointerId) return;
   const g=gesture, vx=e.clientX-g.sx, vy=e.clientY-g.sy;
   if(Math.hypot(vx,vy)>=4) g.dragged=true;
   if(g.kind==='box'&&g.dragged) boxSelect(g,e);
   if(g.kind==='wire'&&g.dragged) {
-    const target=document.elementFromPoint(e.clientX,e.clientY);
-    const n=dropNode(target);
+    const proposal=wireProposal(g,e);
+    g.proposal=proposal;
+    g.end=point(e);
     cards.querySelector('.hovered')?.classList.remove('hovered');
-    const connect=g.reverse?Boolean(n?.output)&&canConnect(g.node,n):canConnect(n,g.node);
-    const merge=!g.reverse&&canMerge(n,g.node);
-    g.end=connect?{x:n.x+(g.reverse?300:0),y:n.y+44}:point(e);
+    if(proposal?.hover) document.getElementById('n'+proposal.hover.id).classList.add('hovered');
+    if(proposal?.draft) {
+      const end=proposal.hover;
+      g.end={x:end.x+(g.reverse?300:0),y:end.y+44};
+    }
+    preview.hidden=!proposal?.position;
+    if(proposal?.position) {
+      preview.style.left=proposal.position.x+'px';
+      preview.style.top=proposal.position.y+'px';
+    }
     draw();
-    if(connect||merge) target.closest('.card').classList.add('hovered');
-    hint.replaceChildren(icon(merge||connect?'links':'plus'));
-    hint.hidden=g.reverse?!connect:Boolean(n && !connect && !merge);
-
-    hint.style.left=Math.min(e.clientX+16,innerWidth-hint.offsetWidth-5)+'px';
-    hint.style.top=Math.min(e.clientY+16,innerHeight-hint.offsetHeight-5)+'px';
   }
   if(g.kind==='pan') {dx=g.ox+vx;dy=g.oy+vy;view();}
   if(g.kind==='move'&&g.dragged) moveSelection(g,vx/zoom,vy/zoom);
@@ -396,15 +418,13 @@ field.onpointerup=e=>{
   if(g.kind==='wire') {
     clearDragFeedback();
     if(!g.dragged) {draw();return;}
-    const target=document.elementFromPoint(e.clientX,e.clientY);
-    const n=dropNode(target);
-    if(g.reverse) {
-      if(n?.output&&canConnect(g.node,n)) {g.node.parents.push(n.id);render(g.node);}
-    } else if(canConnect(n,g.node)) {
-      n.parents.push(g.node.id);render(n);
-    } else if(canMerge(n,g.node)) branch(g.node,n);
-    else if(target && field.contains(target)&&!target.closest('.card')) {
-      const p=point(e);reveal(add(p.x,p.y-44,[g.node.id]));
+    const proposal=wireProposal(g,e);
+    if(proposal?.draft) {
+      proposal.draft.parents.push(proposal.source.id);
+      render(proposal.draft);
+    } else if(proposal?.position) {
+      const {x,y}=proposal.position;
+      reveal(add(x,y,proposal.parents.map(parent=>parent.id)));
     }
   }
   save();draw();
