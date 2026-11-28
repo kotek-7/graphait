@@ -1,0 +1,57 @@
+import json
+import os
+import subprocess
+import tempfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+PORT = int(os.environ.get("PORT", 4371))
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_GET(self):
+        files = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/style.css": ("style.css", "text/css")}
+        if self.path not in files:
+            return self.send_error(404)
+        name, mime = files[self.path]
+        self.send_response(200)
+        self.send_header("Content-Type", mime + "; charset=utf-8")
+        self.end_headers()
+        self.wfile.write((ROOT / name).read_bytes())
+
+    def do_POST(self):
+        if self.path != "/generate" or self.headers.get("Host") not in {f"localhost:{PORT}", f"127.0.0.1:{PORT}"}:
+            return self.send_error(403)
+        origin = self.headers.get("Origin")
+        if origin and origin != "http://" + self.headers["Host"]:
+            return self.send_error(403)
+        try:
+            size = int(self.headers.get("Content-Length", 0))
+            if not 0 < size <= 262144 or self.headers.get_content_type() != "application/json":
+                raise ValueError
+            data = json.loads(self.rfile.read(size))
+            prompt = data["instruction"]
+            parents = data["context"]
+            if not isinstance(prompt, str) or not prompt.strip() or not isinstance(parents, list):
+                raise ValueError
+            question = "あなたは設計相談の相手です。ツールを使わず、次の指示に日本語で簡潔に回答してください。context は参照用の過去の指示と回答です。\n" + json.dumps({"context": parents, "instruction": prompt}, ensure_ascii=False)
+            with tempfile.TemporaryDirectory() as directory:
+                answer = Path(directory) / "answer"
+                subprocess.run(["codex", "exec", "--ignore-user-config", "--ephemeral", "--skip-git-repo-check", "-s", "read-only", "-o", str(answer), "-"], cwd=directory, input=question, text=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=150)
+                result = answer.read_text().strip()
+                if not result:
+                    raise ValueError
+            status, body = 200, {"output": result}
+        except (ValueError, KeyError, TypeError):
+            status, body = 400, {"error": "指示と接続元を確認してください。"}
+        except (OSError, subprocess.SubprocessError):
+            status, body = 502, {"error": "生成できませんでした。Codex CLI のログインと接続を確認し、再実行してください。"}
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps(body).encode())
+
+
+if __name__ == "__main__":
+    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
