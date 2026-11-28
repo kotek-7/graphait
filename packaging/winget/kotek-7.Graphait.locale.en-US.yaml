@@ -1,0 +1,10 @@
+PackageIdentifier: kotek-7.Graphait
+PackageVersion: 0.4.0
+PackageLocale: en-US
+Publisher: kotek-7
+PackageName: Graphait
+License: Unknown
+ShortDescription: Graph-based workspace for coding agents
+PackageUrl: https://github.com/kotek-7/graphait
+ManifestType: defaultLocale
+ManifestVersion: 1.10.0

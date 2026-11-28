@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.kotek_7.Graphait</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-Unknown</project_license>
+  <name>Graphait</name>
+  <summary>Explore coding conversations as a graph</summary>
+  <developer id="io.github.kotek_7"><name>kotek-7</name></developer>
+  <description><p>Branch conversations, combine earlier answers and choose which context to send to Codex or Claude Code. Install and sign in to your preferred agent on the host before generating an answer.</p></description>
+  <launchable type="desktop-id">io.github.kotek_7.Graphait.desktop</launchable>
+  <url type="homepage">https://github.com/kotek-7/graphait</url>
+  <screenshots><screenshot type="default"><image>https://raw.githubusercontent.com/kotek-7/graphait/main/docs/images/graphait.png</image></screenshot></screenshots>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="0.4.0" date="2026-11-28"/></releases>
+</component>

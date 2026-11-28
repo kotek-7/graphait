@@ -67,7 +67,17 @@ jobs:
       - name: Install RPM packaging tools
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y rpm
-      - run: pnpm exec electron-builder --${{ matrix.target }} --${{ matrix.arch }} --publish never
+      - name: Package installer
+        shell: bash
+        run: |
+          if [[ -z "$CSC_LINK" ]]; then unset CSC_LINK; fi
+          pnpm exec electron-builder --${{ matrix.target }} --${{ matrix.arch }} --publish never
+        env:
+          CSC_LINK: ${{ runner.os == 'macOS' && secrets.MAC_CSC_LINK || runner.os == 'Windows' && secrets.WIN_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD || runner.os == 'Windows' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
       - uses: actions/upload-artifact@v4
         with:
           name: installer-${{ matrix.os }}-${{ matrix.arch }}
@@ -94,4 +104,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release.outputs.tag }}
           REPO: ${{ github.repository }}
-        run: gh release upload "$TAG" installers/* --repo "$REPO" --clobber
+        run: |
+          assets=$(gh release view "$TAG" -R "$REPO" --json assets)
+          for file in installers/*; do
+            digest=$(jq -r --arg name "${file##*/}" '.assets[] | select(.name == $name) | .digest' <<< "$assets")
+            if [[ -z "$digest" ]]; then
+              gh release upload "$TAG" "$file" --repo "$REPO"
+            elif [[ "$digest" != "sha256:$(sha256sum "$file" | cut -d' ' -f1)" ]]; then
+              echo "::error::Published asset differs: ${file##*/}"
+              exit 1
+            fi
+          done
+
+  registries:
+    needs: [release, attach]
+    uses: ./.github/workflows/registries.yml
+    with:
+      tag: ${{ needs.release.outputs.tag }}
+    secrets:
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+      AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
+      SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}

@@ -1,0 +1,12 @@
+PackageIdentifier: kotek-7.Graphait
+PackageVersion: 0.4.0
+InstallerType: nullsoft
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/kotek-7/graphait/releases/download/v0.4.0/graphait-0.4.0-x64-setup.exe
+  InstallerSha256: DFA02590FF4E710935DBB2D39422551BF9983EE7E4AE5D845F6D5CE725FA3543
+- Architecture: arm64
+  InstallerUrl: https://github.com/kotek-7/graphait/releases/download/v0.4.0/graphait-0.4.0-arm64-setup.exe
+  InstallerSha256: 30A3943F64521685F41DD3D58C57F1AA9A0139BC09D67AB4D7B430CFEE178DA5
+ManifestType: installer
+ManifestVersion: 1.10.0
