@@ -1266,7 +1266,20 @@ function scaleAt(factor,x,y) {
   dx=x-(x-dx)*next/zoom;dy=y-(y-dy)*next/zoom;zoom=next;view();
 }
 const deviceMode=$('#navigation-device');
-deviceMode.value=localStorage.getItem('graphait.navigation')==='trackpad'?'trackpad':'mouse';
+const savedDevice=localStorage.getItem('graphait.navigation');
+deviceMode.value=['mouse','trackpad'].includes(savedDevice)?savedDevice:'auto';
+let lastWheelTime=-Infinity, wheelDevice;
+function navigationDevice(e) {
+  if(deviceMode.value!=='auto') return deviceMode.value;
+  // WheelEvent has no device ID. Keep the initial interpretation through inertia.
+  if(e.timeStamp-lastWheelTime>220) {
+    const notch=Math.abs(e.deltaY);
+    const discrete=e.deltaMode!==0 || (!e.deltaX && (notch===100 || notch===120));
+    wheelDevice=discrete?'mouse':'trackpad';
+  }
+  lastWheelTime=e.timeStamp;
+  return wheelDevice;
+}
 deviceMode.onchange=()=>localStorage.setItem('graphait.navigation',deviceMode.value);
 document.addEventListener('keyup',e=>{
   if(gesture?.kind==='transform'&&(e.key==='Control'||e.key==='Shift')){
@@ -1281,14 +1294,15 @@ field.addEventListener('wheel',e=>{
   if(e.target.closest('textarea')&&!e.ctrlKey&&!e.shiftKey) return;
   e.preventDefault();const r=field.getBoundingClientRect();
   const unit=e.deltaMode===1?16:e.deltaMode===2?field.clientHeight:1;
-  if(deviceMode.value==='trackpad'&&e.ctrlKey) {
+  const device=navigationDevice(e);
+  if(device==='trackpad'&&e.ctrlKey) {
     scaleAt(Math.exp(-e.deltaY*unit*.01),e.clientX-r.left,e.clientY-r.top);
-  } else if(e.ctrlKey||e.shiftKey||e.deltaX||deviceMode.value==='trackpad') {
+  } else if(e.ctrlKey||e.shiftKey||device==='trackpad') {
     if(e.ctrlKey) dx-=(e.deltaY||e.deltaX)*unit;
     else if(e.shiftKey) dy-=(e.deltaY||e.deltaX)*unit;
     else {dx-=e.deltaX*unit;dy-=e.deltaY*unit;}
     view();
-  } else scaleAt(Math.exp(-e.deltaY*unit*.0015),e.clientX-r.left,e.clientY-r.top);
+  } else if(e.deltaY) scaleAt(Math.exp(-e.deltaY*unit*.0015),e.clientX-r.left,e.clientY-r.top);
 },{passive:false});
 $('#fit').onclick=()=>fit();
 $('#minus').onclick=()=>scaleAt(.8,field.clientWidth/2,field.clientHeight/2);
