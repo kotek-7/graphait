@@ -1,5 +1,9 @@
 // Parent order resolves ties between independent branches. A shared ancestor appears once.
 export function conversationPath(target, lookup) {
+  return mergedConversation([target],lookup);
+}
+
+export function mergedConversation(sources, lookup) {
   const turns=[], visited=new Set(), visiting=new Set();
   function visit(node) {
     if(!node || !node.output) throw Error('参照先の回答が見つかりません。');
@@ -11,7 +15,7 @@ export function conversationPath(target, lookup) {
     visited.add(node.id);
     turns.push({id:node.id,parents:[...node.parents],instruction:node.instruction,output:node.output});
   }
-  visit(target);
+  for(const source of sources) visit(source);
   return turns;
 }
 

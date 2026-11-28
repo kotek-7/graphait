@@ -1,4 +1,4 @@
-import {conversationPath,createDesignDocuments,downloadDesign} from './artifact.js';
+import {mergedConversation,conversationPath,createDesignDocuments,downloadDesign} from './artifact.js';
 import {renderAnswer} from './answer.js';
 
 const $ = selector => document.querySelector(selector);
@@ -324,6 +324,9 @@ const glyphs={
   collapse:'M10 4v6H4m10-6v6h6m0 4h-6v6m-4 0v-6H4',
   fit:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 8h8v8H8z',
   help:'M9 8a3 3 0 1 1 5 2c-2 1-2 2-2 4m0 3v.1',
+  pickSources:'M9 4H4v5m0 6v5h5m6-16h5v5M9 12h8m-4-4v8',
+  check:'M4 12l5 5L20 6',
+  cancel:'M6 6l12 12M18 6L6 18',
   plus:'M12 4v16M4 12h16',
   wait:'M12 3a9 9 0 1 1-9 9'
 };
@@ -343,10 +346,7 @@ function labelIcon(control,name,label) {
   control.setAttribute('aria-label',label);
 }
 function context(n) {
-  return n.parents.map(id=>{
-    const {instruction,output}=byId(id);
-    return {instruction,output};
-  });
+  return mergedConversation(n.parents.map(byId),byId);
 }
 const flipped=new WeakSet(), refreshDocument=new WeakMap();
 const designs=createDesignDocuments(byId,save,n=>refreshDocument.get(n)?.());
@@ -361,9 +361,10 @@ enlarged.addEventListener('close',()=>{
   const card=enlarged.querySelector('.card');
   if(!card) return;
   cards.append(card);
+  if(mergePicker) {updateMergePicker();confirmMerge.focus({preventScroll:true});}
   const button=card.querySelector('.expand');
   setExpandLabel(button,false);
-  button.focus({preventScroll:true});
+  if(!mergePicker) button.focus({preventScroll:true});
 });
 function setExpandLabel(button,open) {
   labelIcon(button,open?'collapse':'expand',open?'グラフに戻る':'ノードを拡大');
@@ -413,6 +414,47 @@ async function generate(n) {
   } catch(error) { n.error=error instanceof TypeError || error instanceof SyntaxError?'サーバーに接続できませんでした。もう一度送信してください。':error.message; }
   finally { pending.delete(n.id); render(n);draw(); delete n.error; }
 }
+let mergePicker=null;
+const mergeActions=element('div','merge-actions');
+const mergeCount=element('span','');
+const confirmMerge=element('button',''), cancelMerge=element('button','');
+labelIcon(confirmMerge,'check','選んだ回答を引き継ぐ');
+labelIcon(cancelMerge,'cancel','選択を取り消す');
+mergeActions.append(icon('links'),mergeCount,confirmMerge,cancelMerge);
+field.append(mergeActions);
+mergeActions.hidden=true;
+
+function updateMergePicker() {
+  mergeActions.hidden=!mergePicker;
+  if(mergePicker) mergeCount.textContent=String(mergePicker.sources.size);
+  for(const card of cards.children) {
+    const candidate=card.querySelector('.merge-candidate');
+    for(const part of card.children) {
+      if(part!==candidate) part.inert=Boolean(mergePicker);
+    }
+    if(!candidate) continue;
+    const node=byId(Number(card.id.slice(1)));
+    candidate.hidden=!mergePicker || node===mergePicker.origin;
+    candidate.setAttribute('aria-pressed',String(Boolean(mergePicker?.sources.has(node))));
+    card.classList.toggle('merge-origin',node===mergePicker?.origin);
+  }
+}
+function finishMerge(confirm) {
+  if(!mergePicker) return;
+  const {origin,sources,box}=mergePicker;
+  mergePicker=null;
+  updateMergePicker();
+  if(!confirm) {box.focus({preventScroll:true});return;}
+  const parents=[...sources];
+  if(parents.some(n=>byId(n.id)!==n)) return;
+  const instruction=box.value.trim();
+  box.value='';
+  const child=branch(origin,parents.slice(1),instruction);
+  if(instruction) generate(child);
+}
+confirmMerge.onclick=()=>finishMerge(true);
+cancelMerge.onclick=()=>finishMerge(false);
+
 function followUp(n) {
   const box=element('input','follow-up');
   box.type='text';
@@ -427,7 +469,7 @@ function followUp(n) {
     if(!instruction) return;
     box.value='';
     if(enlarged.open) enlarged.close();
-    const child=branch(n,null,instruction);
+    const child=branch(n,[],instruction);
     generate(child);
   };
   return box;
@@ -511,7 +553,19 @@ function render(n) {
   count.setAttribute('role','img');
   count.setAttribute('aria-label','参照する回答は'+n.parents.length+'件');
   count.append(icon('links'),String(n.parents.length));
-  bottom.append(count,followUp(n));
+  const box=followUp(n);
+  bottom.append(count,box);
+  if(done) {
+    const pick=element('button','merge-start');
+    labelIcon(pick,'pickSources','ほかの回答を選んで引き継ぐ');
+    pick.onclick=()=>{
+      if(enlarged.open) enlarged.close();
+      mergePicker={origin:n,sources:new Set([n]),box};
+      updateMergePicker();
+      confirmMerge.focus({preventScroll:true});
+    };
+    bottom.append(pick);
+  }
   inside.append(bottom);
   card.append(bar);
   if(done) {
@@ -588,6 +642,18 @@ function render(n) {
     };
     card.append(grip);
   }
+  if(done) {
+    const candidate=element('button','merge-candidate');
+    candidate.hidden=true;
+    labelIcon(candidate,'check','ノード '+n.id+' を参照元に選ぶ');
+    candidate.onclick=()=>{
+      if(!mergePicker) return;
+      const {sources}=mergePicker;
+      if(sources.has(n)) sources.delete(n);else sources.add(n);
+      updateMergePicker();
+    };
+    card.append(candidate);
+  }
   const old=document.getElementById(card.id);
   if(old) {
     old.querySelectorAll('.reading-preview>.copy').forEach(el=>previewSizes.unobserve(el));
@@ -596,6 +662,7 @@ function render(n) {
   } else cards.append(card);
   if(cards.contains(card)) heights.set(n.id,card.offsetHeight);
   sizeObserver.observe(card);
+  if(mergePicker) updateMergePicker();
   paintSelection();
 }
 function add(x,y,parents=[],instruction='') {
@@ -604,16 +671,17 @@ function add(x,y,parents=[],instruction='') {
   document.querySelector('#n'+n.id+' textarea').focus({preventScroll:true});
   return n;
 }
-function branchPosition(n,otherParent) {
-  const y=Math.max(bottom(n),otherParent?bottom(otherParent):bottom(n))+80;
-  let x=(otherParent?(centerX(n)+centerX(otherParent))/2:centerX(n))-halfWidth;
+function branchPosition(...parents) {
+  const y=Math.max(...parents.map(bottom))+80;
+  let x=parents.reduce((sum,n)=>sum+centerX(n),0)/parents.length-halfWidth;
   const row=nodes.filter(o=>bottom(o)+24>y && o.y<y+250).sort((a,b)=>a.x-b.x);
   for(const other of row) if(x+nodeWidth+24>other.x && x<other.x+widthOf(other)+24) x=other.x+widthOf(other)+columnGap;
   return {x,y};
 }
-function branch(n,otherParent,instruction='') {
-  const {x,y}=branchPosition(n,otherParent);
-  const child=add(x,y,otherParent?[n.id,otherParent.id]:[n.id],instruction);
+function branch(n,others=[],instruction='') {
+  const parents=[n,...others];
+  const {x,y}=branchPosition(...parents);
+  const child=add(x,y,parents.map(parent=>parent.id),instruction);
   reveal(child);
   return child;
 }
@@ -959,6 +1027,9 @@ function start(e,action) {
 }
 // Capture navigation before a socket, editor, or node handles the press.
 field.addEventListener('pointerdown',e=>{
+  if(mergePicker && e.button===0 && e.target.closest('.card,.disconnect,.merge-actions')) {
+    e.stopPropagation();return;
+  }
   if(gesture?.kind==='transform') {
     e.preventDefault();e.stopPropagation();
     if(e.button===2) {suppressMenu=true;cancelGesture();}
@@ -1165,6 +1236,10 @@ field.oncontextmenu=e=>{
   openFinder(true,e);
 };
 document.addEventListener('keydown',e=>{
+  if(mergePicker) {
+    if(e.key==='Escape') {e.preventDefault();finishMerge(false);}
+    return;
+  }
   if(armed==='circle'&&(e.key==='Enter'||e.key==='Escape')&&!gesture){e.preventDefault();armBox(null);return;}
   if(e.key==='Escape'&&gesture) {e.preventDefault();cancelGesture();return;}
   if(gesture?.kind==='transform') {

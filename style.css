@@ -144,3 +144,13 @@ header button,#fit{display:grid;place-items:center;min-height:27px}
 #wires path.route-link{stroke:#e7b984;stroke-width:4}
 #wires path.route-stream{stroke:#fff0cc;stroke-width:5;stroke-linecap:round;stroke-dasharray:.18 1.1;animation:route-flow 260ms linear both}
 @keyframes route-flow{from{stroke-dashoffset:.19}to{stroke-dashoffset:-1.01}}
+
+.merge-start,.merge-actions button{display:grid;place-items:center;min-width:33px;height:33px;padding:0}
+.merge-actions{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:5px 8px;border:1px solid #70675d;border-radius:7px;background:#303236;box-shadow:0 4px 12px #0004}
+.merge-candidate{position:absolute;inset:0;z-index:2;width:100%;height:100%;border:2px dashed #aa98b7;border-radius:inherit;background:transparent}
+.merge-candidate:hover,.merge-candidate:focus-visible{background:#bda3d818}
+.merge-candidate .icon{position:absolute;top:5px;right:8px;visibility:hidden}
+.merge-candidate[aria-pressed=true],.card.merge-origin{outline:2px solid #f2c28b}
+.merge-candidate[aria-pressed=true]{background:#f2c28b12;border-color:transparent}
+.merge-candidate[aria-pressed=true] .icon{visibility:visible;color:#f2c28b}
+.merge-actions[hidden],.merge-candidate[hidden]{display:none}
