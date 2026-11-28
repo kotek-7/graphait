@@ -43,13 +43,24 @@ function toFlowNodes(
 
 // 線は保存せず、各ノードの parents から引く。
 // ポインターが乗ったノードへ入る線は、明るく太くして参照元をたどりやすくする。
-function toEdges(graph: GraphNode[], traced: NodeId | null): Edge[] {
+function toEdges(
+  graph: GraphNode[],
+  traced: NodeId | null,
+  route: ReadonlyMap<NodeId, number> | null
+): Edge[] {
   return graph.flatMap((chat) =>
     chat.parents.map((parent) => ({
       id: `${parent}-${chat.id}`,
       source: String(parent),
       target: String(chat.id),
-      ...(traced === chat.id ? { style: { stroke: '#e2bdf6', strokeWidth: 4 } } : {})
+      ...(route?.has(chat.id)
+        ? {
+            className: 'document-route',
+            style: { stroke: '#edbf8a', strokeWidth: 4, animationDelay: `${route.get(chat.id)}ms` }
+          }
+        : traced === chat.id
+          ? { style: { stroke: '#e2bdf6', strokeWidth: 4 } }
+          : {})
     }))
   )
 }
@@ -65,7 +76,8 @@ export function GraphCanvas(): React.JSX.Element {
     [graph, heights, selection]
   )
   const traced = useGraphStore((state) => state.traced)
-  const edges = useMemo(() => toEdges(graph, traced), [graph, traced])
+  const route = useGraphStore((state) => state.documentRoute)
+  const edges = useMemo(() => toEdges(graph, traced, route), [graph, traced, route])
   const initialized = useNodesInitialized()
   const { fitView, getViewport, setViewport } = useReactFlow()
   const width = useViewportStore((state) => state.width)

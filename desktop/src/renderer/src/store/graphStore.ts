@@ -25,6 +25,7 @@ export interface GraphState {
   // 生成に失敗したノードの、利用者に見せる message。次に生成を始めるときに消す。
   errors: Record<NodeId, string>
   generateDocument: (id: NodeId) => Promise<void>
+  documentRoute: ReadonlyMap<NodeId, number> | null
   flipped: NodeId[]
   flip: (id: NodeId) => void
   // 合流の参照元を選んでいる間の状態。origin は選択ボタンを押した回答で、常に先頭に入る。
@@ -101,13 +102,14 @@ export function createGraphStore(
     pending: [],
     errors: {},
     merge: null,
+    documentRoute: null,
     flipped: [],
     flip: (id) => {
       const showing = get().flipped.includes(id)
       set((state) => ({
         flipped: showing ? state.flipped.filter((item) => item !== id) : [...state.flipped, id]
       }))
-      if (!showing) void get().generateDocument(id)
+      if (!showing && !get().errors[id]) void get().generateDocument(id)
     },
 
     generateDocument: async (id) => {

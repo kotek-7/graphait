@@ -102,7 +102,8 @@
 
 /* Electron のネイティブ選択操作を保ち、候補一覧もグラフと同じ配色にする。 */
 @layer base {
-  select:not([multiple]):not([size]), select::picker(select) {
+  select:not([multiple]):not([size]),
+  select::picker(select) {
     appearance: base-select;
   }
 
@@ -183,4 +184,30 @@ html .react-flow {
   --xy-background-color-default: var(--color-canvas);
   --xy-attribution-background-color-default: transparent;
   --xy-attribution-color-default: var(--color-ink-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .document-route .react-flow__edge-path {
+    animation: design-route 260ms ease-out both;
+    animation-delay: inherit;
+  }
+  .document-face {
+    animation: design-face 280ms ease-out;
+  }
+}
+@keyframes design-route {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes design-face {
+  from {
+    transform: perspective(1200px) rotateY(85deg);
+  }
+  to {
+    transform: perspective(1200px) rotateY(0);
+  }
 }
