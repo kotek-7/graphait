@@ -30,7 +30,8 @@ export function EnlargedView(): React.JSX.Element {
   return (
     <dialog
       ref={dialog}
-      className="m-auto max-h-[80dvh] w-[min(860px,86vw)] overflow-auto rounded-lg border border-[#797d84] bg-card p-0 text-ink backdrop:bg-[#13141880]"
+      aria-label={flipped ? '設計文書の拡大ビュー' : '回答の拡大ビュー'}
+      className="m-auto max-h-[80dvh] w-[min(860px,86vw)] overflow-auto p-0"
       onClose={() => enlarge(null)}
       onClick={(event) => {
         if (event.target === event.currentTarget) enlarge(null)
@@ -38,8 +39,8 @@ export function EnlargedView(): React.JSX.Element {
     >
       {node && (
         <div style={{ zoom }}>
-          <header className="sticky top-0 z-10 flex items-center gap-2 bg-bar px-2.5 py-1.5">
-            <Icon name="prompt" className="size-3.5 text-[#d2dce4]" />
+          <header className="dialog-header sticky top-0 z-10 flex items-center gap-2 px-3 py-2">
+            <Icon name={flipped ? 'document' : 'prompt'} className="size-3.5 text-[#d2dce4]" />
             <small className="font-mono text-[11px] tracking-[0.08em] text-[#dedfe0] tabular-nums">
               #{String(node.id).padStart(2, '0')}
             </small>

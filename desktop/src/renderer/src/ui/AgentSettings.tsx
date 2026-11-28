@@ -49,13 +49,13 @@ export function AgentSettings(): React.JSX.Element {
         onToggle={(event) => {
           if (event.newState === 'open') void read()
         }}
-        className="fixed inset-auto top-12 right-4 m-0 w-64 rounded-lg border border-chrome-line bg-chrome p-4 text-sm text-ink shadow-xl"
+        className="fixed inset-auto top-12 right-4 m-0 w-64 max-w-[calc(100vw-2rem)] p-4 text-sm"
       >
         <label className="flex items-center justify-between gap-3">
           生成エージェント
           <select
             autoFocus
-            className={fieldClass}
+            className={`${fieldClass} shadow-inner`}
             disabled={!settings || saving}
             value={settings?.preferred ?? ''}
             onChange={(e) => void save(e.target.value as AgentName)}
