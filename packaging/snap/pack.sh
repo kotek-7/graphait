@@ -23,6 +23,7 @@ version: '$version'
 summary: Graph-based workspace for coding agents
 description: Branch and merge conversations with your locally installed Codex or Claude Code.
 base: core24
+license: MIT
 grade: stable
 confinement: classic
 architectures: [$arch]

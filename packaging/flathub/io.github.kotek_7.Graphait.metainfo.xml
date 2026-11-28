@@ -2,7 +2,7 @@
 <component type="desktop-application">
   <id>io.github.kotek_7.Graphait</id>
   <metadata_license>CC0-1.0</metadata_license>
-  <project_license>LicenseRef-Unknown</project_license>
+  <project_license>MIT</project_license>
   <name>Graphait</name>
   <summary>Explore coding conversations as a graph</summary>
   <developer id="io.github.kotek_7"><name>kotek-7</name></developer>
@@ -11,5 +11,5 @@
   <url type="homepage">https://github.com/kotek-7/graphait</url>
   <screenshots><screenshot type="default"><image>https://raw.githubusercontent.com/kotek-7/graphait/main/docs/images/graphait.png</image></screenshot></screenshots>
   <content_rating type="oars-1.1"/>
-  <releases><release version="0.4.0" date="2026-11-28"/></releases>
+  <releases><release version="0.4.1" date="2026-11-28"/></releases>
 </component>

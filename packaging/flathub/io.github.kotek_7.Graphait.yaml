@@ -30,8 +30,8 @@ modules:
       - install -Dm644 ${FLATPAK_ID}.metainfo.xml ${FLATPAK_DEST}/share/metainfo/${FLATPAK_ID}.metainfo.xml
     sources:
       - type: file
-        url: https://github.com/kotek-7/graphait/releases/download/v0.4.0/graphait_0.4.0_amd64.deb
-        sha256: 7d572767ff79e34c3c8027cd3515f2739697b9e860a4e54fe9cbe471f3da8747
+        url: https://github.com/kotek-7/graphait/releases/download/v0.4.1/graphait_0.4.1_amd64.deb
+        sha256: 23f35bb7c9c55bfa13b52332061df4c7f1e902102301be8f7419aa8feecf3ba4
         dest-filename: graphait.deb
         only-arches: [x86_64]
         x-checker-data:
@@ -40,8 +40,8 @@ modules:
           tag-pattern: '^v([0-9]+\.[0-9]+\.[0-9]+)$'
           asset-name: graphait_${version}_amd64.deb
       - type: file
-        url: https://github.com/kotek-7/graphait/releases/download/v0.4.0/graphait_0.4.0_arm64.deb
-        sha256: 4d317cd454a9ecb1927a0c002f9182bb06d66f3d6b61fbf877e26528043ea750
+        url: https://github.com/kotek-7/graphait/releases/download/v0.4.1/graphait_0.4.1_arm64.deb
+        sha256: 9b50b1aecb08d047826c3a90bb92809c5c8bf8060598963f50fac0c49395d0c5
         dest-filename: graphait.deb
         only-arches: [aarch64]
         x-checker-data:
