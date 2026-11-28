@@ -139,3 +139,8 @@ header button,#fit{display:grid;place-items:center;min-height:27px}
 .enlarged .flipped .face-back{position:relative;inset:auto;display:flex}
 .enlarged .flipped .design-page>.reading-preview{height:auto}
 @media(prefers-reduced-motion:reduce){.face-front,.face-back{transition:none}}
+
+.card.route-node{border-color:#f2c28b;box-shadow:0 0 0 2px #f2c28b88,0 0 18px #f2c28b35}
+#wires path.route-link{stroke:#e7b984;stroke-width:4}
+#wires path.route-stream{stroke:#fff0cc;stroke-width:5;stroke-linecap:round;stroke-dasharray:.18 1.1;animation:route-flow 260ms linear both}
+@keyframes route-flow{from{stroke-dashoffset:.19}to{stroke-dashoffset:-1.01}}

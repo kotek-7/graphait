@@ -1,4 +1,4 @@
-import {createDesignDocuments,downloadDesign} from './artifact.js';
+import {conversationPath,createDesignDocuments,downloadDesign} from './artifact.js';
 import {renderAnswer} from './answer.js';
 
 const $ = selector => document.querySelector(selector);
@@ -146,9 +146,50 @@ function trace(node) {
   traced=node;
   updateTrace();
 }
+let routePreview=null;
+function previewDocumentRoute(node,card,open) {
+  if(routePreview?.card===card) return;
+  clearTimeout(routePreview?.timer);
+  const depths=new Map();
+  try {
+    for(const turn of conversationPath(node,byId)) {
+      let depth=0;
+      for(const parent of turn.parents) depth=Math.max(depth,depths.get(parent)+1);
+      depths.set(turn.id,depth);
+    }
+  } catch {
+    // The document face also provides recovery for an invalid context.
+    depths.set(node.id,0);
+  }
+  const depth=depths.get(node.id),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const step=reduced||!depth?0:Math.min(160,540/depth);
+  routePreview={card,depths,step,start:performance.now(),reduced};
+  draw();
+  routePreview.timer=setTimeout(()=>{
+    routePreview=null;
+    draw();
+    if(card.isConnected && byId(node.id)===node) open();
+  },reduced?160:depth*step+260);
+}
+function paintRouteWire(line,target) {
+  const preview=routePreview;
+  if(!preview?.depths.has(target)) return;
+  line.classList.add('route-link');
+  if(preview.reduced) return;
+  const pulse=document.createElementNS(wires.namespaceURI,'path');
+  pulse.setAttribute('d',line.getAttribute('d'));
+  pulse.setAttribute('pathLength','1');
+  pulse.classList.add('route-stream');
+  const delay=(preview.depths.get(target)-1)*preview.step;
+  pulse.style.animationDelay=(delay-(performance.now()-preview.start))+'ms';
+  wires.append(pulse);
+}
 function updateTrace() {
   for(const card of cards.children) {
     card.classList.toggle('source',Boolean(traced?.parents.includes(Number(card.id.slice(1)))));
+  }
+  for(const card of document.querySelectorAll('.card[id]')) {
+    card.classList.toggle('route-node',Boolean(routePreview?.depths.has(Number(card.id.slice(1)))));
   }
   for(const wire of wires.children) {
     wire.classList.toggle('incoming',traced!=null && wire.dataset.target===String(traced.id));
@@ -222,6 +263,7 @@ function draw() {
     const parent=byId(id);
     const line=curve(centerX(parent),bottom(parent),centerX(n),n.y,n.id);
     line.dataset.source=id;
+    paintRouteWire(line,n.id);
     if(!n.output && !pending.has(n.id)) addDisconnect(line,n,id);
   }
   if(gesture?.kind==='wire'&&gesture.dragged) {
@@ -509,10 +551,12 @@ function render(n) {
     }
     let displayedDocument;
     refreshDocument.set(n,refresh);
-    turn.onclick=()=>{
-      flipped.add(n);refresh();backToAnswer.focus({preventScroll:true});
+    turn.onclick=()=>previewDocumentRoute(n,card,()=>{
+      const keepFocus=document.activeElement===turn;
+      flipped.add(n);refresh();
+      if(keepFocus) backToAnswer.focus({preventScroll:true});
       if(n.artifact?.kind!=='design'&&!designs.errors.has(n)) designs.generate(n);
-    };
+    });
     backToAnswer.onclick=()=>{flipped.delete(n);refresh();turn.focus({preventScroll:true});};
     regenerate.onclick=()=>designs.generate(n);
     download.onclick=()=>downloadDesign(n);
