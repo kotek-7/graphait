@@ -1,0 +1,8 @@
+#!/bin/sh
+# Pass argv intact, including prompts and JSON. Resolve the CLI on the host PATH.
+# shellcheck disable=SC2016 # Expand PATH and HOME in the host shell.
+exec flatpak-spawn --host --watch-bus --directory="$PWD" sh -c '
+  PATH="$PATH:$HOME/.local/bin:${MISE_DATA_DIR:-$HOME/.local/share/mise}/shims"
+  export PATH
+  exec "$@"
+' sh "${0##*/}" "$@"

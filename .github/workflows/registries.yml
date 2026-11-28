@@ -1,0 +1,117 @@
+name: Publish desktop packages
+
+on:
+  workflow_call:
+    inputs:
+      tag: {type: string, required: true}
+    secrets:
+      SCOOP_BUCKET_KEY: {}
+      HOMEBREW_TAP_KEY: {}
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published stable tag
+        type: string
+        required: true
+      registry:
+        description: Registry to publish
+        type: choice
+        options: [homebrew, scoop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-registries-${{ inputs.tag }}-${{ inputs.registry || 'release' }}
+  cancel-in-progress: false
+
+env:
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ inputs.tag }}
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          latest=$(gh release view --json tagName --jq .tagName)
+          [[ "$TAG" == "$latest" ]] || { echo "::error::Expected latest stable release $latest"; exit 1; }
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  homebrew:
+    needs: release
+    if: inputs.registry == 'homebrew' || (!inputs.registry && vars.PUBLISH_HOMEBREW == 'true')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kotek-7/homebrew-tap
+          ref: main
+          path: tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_KEY }}
+      - name: Update the universal macOS cask
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          assets=$(gh release view "$TAG" --repo "$GH_REPO" --json assets)
+          digest=$(jq -er --arg name "graphait-$VERSION-universal.dmg" '.assets[] | select(.name == $name) | .digest | capture("^sha256:(?<hash>[a-f0-9]{64})$").hash' <<< "$assets")
+          mkdir -p tap/Casks
+          sed -E -e "s/^  version .*/  version \"$VERSION\"/" \
+            -e "s/^  sha256 .*/  sha256 \"$digest\"/" packaging/homebrew/graphait.rb > tap/Casks/graphait.rb
+          cd tap
+          ruby -c Casks/graphait.rb
+          git add Casks/graphait.rb
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Update Graphait to $VERSION"
+          git push origin HEAD:main
+
+  scoop:
+    needs: release
+    if: inputs.registry == 'scoop' || (!inputs.registry && vars.PUBLISH_SCOOP == 'true')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: kotek-7/scoop-bucket
+          ref: main
+          path: scoop
+          ssh-key: ${{ secrets.SCOOP_BUCKET_KEY }}
+      - name: Update the Scoop manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          gh release view "$TAG" --repo "$GH_REPO" --json assets > "$RUNNER_TEMP/release.json"
+          python3 - <<'PYTHON'
+          import json, os, pathlib, re
+          version = os.environ["VERSION"]
+          assets = json.loads((pathlib.Path(os.environ["RUNNER_TEMP"]) / "release.json").read_text())["assets"]
+          files = {asset["name"]: asset for asset in assets}
+          data = json.loads(pathlib.Path("packaging/scoop/graphait.json").read_text())
+          data["version"] = version
+          for arch, cpu in [("64bit", "x64"), ("arm64", "arm64")]:
+              asset = files[f"graphait-{version}-{cpu}-setup.exe"]
+              digest = asset["digest"].removeprefix("sha256:")
+              if not re.fullmatch("[0-9a-f]{64}", digest):
+                  raise ValueError(f"Invalid SHA-256 for {cpu}")
+              data["architecture"][arch] = {"url": asset["url"] + "#/dl.7z", "hash": digest}
+          pathlib.Path("scoop/bucket/graphait.json").write_text(json.dumps(data, indent=4) + "\n")
+          PYTHON
+          cd scoop
+          git add bucket/graphait.json
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Update Graphait to $VERSION"
+          git push origin HEAD:main

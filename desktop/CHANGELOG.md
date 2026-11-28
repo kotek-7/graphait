@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.5.0](https://github.com/kotek-7/graphait/compare/v0.4.1...v0.5.0) (2026-11-28)
+
+
+### Features
+
+* MITライセンスとHomebrew Tapの自動更新を追加 ([aef9714](https://github.com/kotek-7/graphait/commit/aef97142c2e5a133ce39492ce96d58db3be68c15))
+* MITライセンスと専用Tap・Bucketの自動更新を追加 ([6f65a58](https://github.com/kotek-7/graphait/commit/6f65a58db3c8c7b1be5f5d1a7e0d9f2952fb5e2d))
+* デスクトップ版のパッケージ登録と自動公開を追加 ([2ea619a](https://github.com/kotek-7/graphait/commit/2ea619a9ae6816732111e07abd56e3f236b52f0b))
+* デスクトップ版のパッケージ登録と自動公開を追加 ([fdfc0ec](https://github.com/kotek-7/graphait/commit/fdfc0ecfd7e75f9092c248c8c511940556932f95))
+
+## [0.4.1](https://github.com/kotek-7/graphait/compare/v0.4.0...v0.4.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* restore design document controls on graph nodes ([98fc1d8](https://github.com/kotek-7/graphait/commit/98fc1d8afc3c0d5f7813b655e10e0f7f16a62e63))
+* 拡大ビューの文字サイズをグラフの100%表示に統一 ([9f086f8](https://github.com/kotek-7/graphait/commit/9f086f8d21ab29c7569bc00d327f7e823727d5dc))
+* 拡大ビューの文字サイズをグラフの100%表示に統一 ([283b994](https://github.com/kotek-7/graphait/commit/283b99481f7eaa9853e0ce35597506acb2b8a5d6))
+* 設計文書ボタンの配置と操作を Electron 移行前に合わせる ([b2395fd](https://github.com/kotek-7/graphait/commit/b2395fdf92356189342d9dbd64efb60c85695b8d))
+
 ## [0.4.0](https://github.com/kotek-7/graphait/compare/v0.3.0...v0.4.0) (2026-11-28)
 
 

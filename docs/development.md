@@ -69,4 +69,4 @@ GRAPHAIT_AGENT=claude make dev
 | macOS | Intel、Apple Silicon、Universal（両対応） | .dmg |
 | Linux | x64、Arm64 | .deb、.rpm |
 
-配布ファイルへのコード署名と macOS の公証は設定していません。リリース処理は GitHub Actions の `GITHUB_TOKEN` を使い、PR の承認とマージは人が行います。
+初回はリポジトリの Settings → Actions → General → Workflow permissions で **Allow GitHub Actions to create and approve pull requests** を有効にします。リリース PR の内容を確認してマージすると、GitHub Actions が組み込みの `GITHUB_TOKEN` を使って配布ファイルを GitHub Release に添付します。署名、公証、Homebrew・Scoop の設定は[デスクトップ版の配布ガイド](registries.md)を参照してください。

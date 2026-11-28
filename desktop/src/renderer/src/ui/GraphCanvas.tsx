@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Background,
   BackgroundVariant,
@@ -14,13 +14,15 @@ import { CARD_WIDTH, COLUMN_GAP, ROW_GAP, layoutByDepth } from '../domain/layout
 import type { GraphNode, NodeId } from '../domain/node'
 import { useGraphStore, useSpace } from '../persistence'
 import { ChatNodeCard, type ChatFlowNode } from './ChatNodeCard'
+import { documentNodes } from './documentNodes'
+import { DocumentNodeCard, type DocumentFlowNode } from './DocumentNodeCard'
 import { MergeBar } from './MergeBar'
 import { SaveStatus } from './SaveStatus'
 import { createDeviceDetector } from './inputDevice'
 import { revealViewport, zoomAt } from './viewport'
 import { wheelAction } from './wheel'
 
-const nodeTypes = { chat: ChatNodeCard }
+const nodeTypes = { chat: ChatNodeCard, document: DocumentNodeCard }
 
 // 正本はストア。React Flow へは、座標・選択・実測の高さを添えて渡す。
 function toFlowNodes(
@@ -75,9 +77,43 @@ export function GraphCanvas(): React.JSX.Element {
     () => toFlowNodes(graph, heights, selection),
     [graph, heights, selection]
   )
+  const pending = useGraphStore((state) => state.pendingDocuments)
+  const errors = useGraphStore((state) => state.errors)
+  const [documentHeights, setDocumentHeights] = useState<Record<NodeId, number>>({})
+  const [drag, setDrag] = useState<{ id: NodeId; x: number; y: number } | null>(null)
+  const documents = useMemo(
+    () => documentNodes(graph, heights, pending, errors, documentHeights, drag),
+    [graph, heights, pending, errors, documentHeights, drag]
+  )
+  const nodes = useMemo(() => [...flowNodes, ...documents], [flowNodes, documents])
   const traced = useGraphStore((state) => state.traced)
   const route = useGraphStore((state) => state.documentRoute)
-  const edges = useMemo(() => toEdges(graph, traced, route), [graph, traced, route])
+  const revealDocument = useGraphStore((state) => state.revealDocument)
+  const edges = useMemo(
+    () => [
+      ...toEdges(graph, traced, route?.delays ?? null),
+      ...documents.map((doc) => ({
+        id: `artifact-${doc.id}`,
+        source: String(doc.data.chat.id),
+        target: doc.id,
+        style: { stroke: '#d6ac7c', strokeDasharray: '5 4' }
+      }))
+    ],
+    [graph, traced, route, documents]
+  )
+
+  useEffect(() => {
+    if (!route) return
+    const timer = window.setTimeout(() => {
+      const state = graphStore.getState()
+      if (state.documentRoute !== route) return
+      graphStore.setState({ documentRoute: null, revealDocument: route.target })
+      if (!state.errors[route.target]) void state.generateDocument(route.target)
+    }, route.duration)
+    return () => {
+      clearTimeout(timer)
+    }
+  }, [graphStore, route])
   const initialized = useNodesInitialized()
   const { fitView, getViewport, setViewport } = useReactFlow()
   const width = useViewportStore((state) => state.width)
@@ -85,10 +121,29 @@ export function GraphCanvas(): React.JSX.Element {
   const laidOut = useRef(false)
   const container = useRef<HTMLDivElement>(null)
 
-  const onNodesChange = useCallback<OnNodesChange<ChatFlowNode>>(
+  const onNodesChange = useCallback<OnNodesChange<ChatFlowNode | DocumentFlowNode>>(
     (changes) => {
       const store = graphStore.getState()
       for (const change of changes) {
+        if ('id' in change && change.id.startsWith('document-')) {
+          const id = Number(change.id.slice('document-'.length))
+          if (change.type === 'dimensions' && change.dimensions) {
+            const height = change.dimensions.height
+            setDocumentHeights((old) => (old[id] === height ? old : { ...old, [id]: height }))
+          } else if (change.type === 'position' && change.position) {
+            const { x, y } = change.position
+            if (change.dragging) setDrag({ id, x, y })
+            else {
+              graphStore.setState((state) => ({
+                nodes: state.nodes.map((node) =>
+                  node.id === id ? { ...node, documentPosition: { x, y } } : node
+                )
+              }))
+              setDrag(null)
+            }
+          }
+          continue
+        }
         if (change.type === 'position' && change.position) {
           store.moveNode(Number(change.id), change.position)
         } else if (change.type === 'dimensions' && change.dimensions) {
@@ -130,6 +185,27 @@ export function GraphCanvas(): React.JSX.Element {
     void setViewport(revealViewport(getViewport(), box, { width, height }), { duration: 200 })
   }, [graphStore, pendingReveal, graph, heights, width, height, getViewport, setViewport])
 
+  useEffect(() => {
+    if (revealDocument === null) return
+    const doc = documents.find((node) => node.data.chat.id === revealDocument)
+    const measured = documentHeights[revealDocument]
+    if (!doc || !measured) return
+    graphStore.setState({ revealDocument: null })
+    const box = { ...doc.position, width: CARD_WIDTH, height: measured }
+    void setViewport(revealViewport(getViewport(), box, { width, height }), {
+      duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 200
+    })
+  }, [
+    revealDocument,
+    documents,
+    documentHeights,
+    graphStore,
+    width,
+    height,
+    getViewport,
+    setViewport
+  ])
+
   // ホイールの意味は、マウスかトラックパッドかで変わる。React Flow の標準の割り当てでは
   // 表せないので、ホイールは自前で受け、視点を直接動かす。
   useEffect(() => {
@@ -159,7 +235,7 @@ export function GraphCanvas(): React.JSX.Element {
   return (
     <ReactFlow
       ref={container}
-      nodes={flowNodes}
+      nodes={nodes}
       edges={edges}
       nodeTypes={nodeTypes}
       onNodesChange={onNodesChange}
