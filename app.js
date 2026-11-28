@@ -1,4 +1,4 @@
-import {createArtifactReader} from './artifact.js';
+import {createDesignDocuments,downloadDesign} from './artifact.js';
 import {renderAnswer} from './answer.js';
 
 const $ = selector => document.querySelector(selector);
@@ -306,11 +306,8 @@ function context(n) {
     return {instruction,output};
   });
 }
-const artifacts=createArtifactReader(byId,n=>{
-  save();
-  const button=document.querySelector('#n'+n.id+' .artifact-button');
-  if(button) setArtifactLabel(button,n);
-});
+const flipped=new WeakSet(), refreshDocument=new WeakMap();
+const designs=createDesignDocuments(byId,save,n=>refreshDocument.get(n)?.());
 function setArtifactLabel(button,n) {
   labelIcon(button,'document',n.artifact?.kind==='design'?'設計文書を開く':'設計文書を作成');
   button.classList.toggle('ready',n.artifact?.kind==='design');
@@ -472,13 +469,54 @@ function render(n) {
   count.setAttribute('aria-label','参照する回答は'+n.parents.length+'件');
   count.append(icon('links'),String(n.parents.length));
   bottom.append(count,followUp(n));
+  inside.append(bottom);
+  card.append(bar);
   if(done) {
-    const button=element('button','artifact-button');
-    setArtifactLabel(button,n);
-    button.onclick=()=>artifacts.show(n);
-    bottom.append(button);
-  }
-  inside.append(bottom); card.append(bar,inside);
+    const faces=element('div','node-faces');
+    inside.classList.add('face-front');
+    const back=element('div','inside face-back');
+    const page=element('div','design-page');
+    const actions=element('div','design-actions');
+    const turn=element('button','artifact-button');
+    const backToAnswer=element('button','','↶');
+    backToAnswer.title='回答に戻る';backToAnswer.setAttribute('aria-label',backToAnswer.title);
+    const regenerate=element('button','','更新');
+    const download=element('button','','↓');
+    download.title='Markdown を保存';download.setAttribute('aria-label',download.title);
+    const status=element('span','design-status');status.setAttribute('role','status');
+    const sideLabel=element('span','design-label','設計文書');
+    bar.insertBefore(sideLabel,expand);
+    actions.append(status,regenerate,download,backToAnswer);
+    back.append(page,actions);bottom.append(turn);faces.append(inside,back);card.append(faces);
+    function refresh() {
+      const showing=flipped.has(n),ready=n.artifact?.kind==='design',busy=designs.jobs.has(n);
+      card.classList.toggle('flipped',showing);
+      inside.inert=showing;back.inert=!showing;sideLabel.hidden=!showing;
+      setArtifactLabel(turn,n);
+      regenerate.disabled=busy;regenerate.textContent=ready?'更新':'再試行';
+      regenerate.hidden=!ready&&!designs.errors.has(n);
+      download.hidden=!ready;
+      status.textContent=designs.errors.get(n)??(busy?'設計文書を作成中…':'');
+      if(ready && displayedDocument!==n.artifact) {
+        const old=page.querySelector('.response');
+        if(old) previewSizes.unobserve(old);
+        const article=renderAnswer(n.artifact.markdown);
+        article.setAttribute('aria-label','設計文書');
+        const preview=readingPreview(article,expand,'設計文書の続きを読む');
+        page.replaceChildren(preview);displayedDocument=n.artifact;
+      }
+    }
+    let displayedDocument;
+    refreshDocument.set(n,refresh);
+    turn.onclick=()=>{
+      flipped.add(n);refresh();backToAnswer.focus({preventScroll:true});
+      if(n.artifact?.kind!=='design'&&!designs.errors.has(n)) designs.generate(n);
+    };
+    backToAnswer.onclick=()=>{flipped.delete(n);refresh();turn.focus({preventScroll:true});};
+    regenerate.onclick=()=>designs.generate(n);
+    download.onclick=()=>downloadDesign(n);
+    refresh();
+  } else card.append(inside);
   if(!done || n.parents.length) {
     const socket=element('button','socket input'); socket.title='このノードが参照する回答'; socket.dataset.target=n.id;
     if(!done&&!busy) socket.onpointerdown=e=>{
@@ -720,7 +758,7 @@ function duplicateSelection(keepInputs=false) {
 }
 const clipboardType='application/x-graphait-selection';
 function editingText(target) {
-  return artifacts.open||enlarged.open||finder.open||target.closest('input,textarea,[contenteditable=true]')||!window.getSelection().isCollapsed;
+  return enlarged.open||finder.open||target.closest('input,textarea,[contenteditable=true]')||!window.getSelection().isCollapsed;
 }
 document.addEventListener('copy',e=>{
   if(gesture||editingText(e.target)||!selected.size) return;
@@ -1088,7 +1126,7 @@ document.addEventListener('keydown',e=>{
     gesture.ctrl=e.ctrlKey;gesture.precise=e.shiftKey;
     transformKey(e);return;
   }
-  if(artifacts.open||nameFrame.open||finder.open||enlarged.open||gesture||e.isComposing||e.target.closest('input,textarea,select,.response,[contenteditable=true]')) return;
+  if(nameFrame.open||finder.open||enlarged.open||gesture||e.isComposing||e.target.closest('input,textarea,select,.response,[contenteditable=true]')) return;
   if(e.ctrlKey||e.metaKey) {
     if(e.code==='KeyZ') {e.preventDefault();if(e.shiftKey) restore(redo,undo);else restore(undo,redo);}
     if(e.code==='KeyD'&&e.shiftKey) {e.preventDefault();duplicateSelection(true);}
