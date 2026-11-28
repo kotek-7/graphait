@@ -32,3 +32,20 @@ export function revealViewport(
     y: y + shift(y + box.y * zoom, box.height * zoom, available.height, margin)
   }
 }
+
+export const MIN_ZOOM = 0.2
+export const MAX_ZOOM = 2
+
+// 点（画面上の位置）を動かさずに、倍率を factor 倍にする。倍率は範囲内に収める。
+export function zoomAt(
+  viewport: ViewportState,
+  factor: number,
+  point: { x: number; y: number }
+): ViewportState {
+  const zoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, viewport.zoom * factor))
+  return {
+    zoom,
+    x: point.x - ((point.x - viewport.x) * zoom) / viewport.zoom,
+    y: point.y - ((point.y - viewport.y) * zoom) / viewport.zoom
+  }
+}
