@@ -6,7 +6,13 @@ const sameParents = (a: NodeId[], b: NodeId[]): boolean =>
 
 // 回答・再開地点・設計文書は main で保存済み。編集可能な項目だけをキューへ送る。
 function sameContent(a: GraphNode, b: GraphNode): boolean {
-  return a.instruction === b.instruction && a.width === b.width && sameParents(a.parents, b.parents)
+  return (
+    a.instruction === b.instruction &&
+    a.width === b.width &&
+    a.documentPosition?.x === b.documentPosition?.x &&
+    a.documentPosition?.y === b.documentPosition?.y &&
+    sameParents(a.parents, b.parents)
+  )
 }
 
 // ストアの nodes の前後から、保存先へ伝える変更を作る。

@@ -45,6 +45,8 @@ describe('Space の保存', () => {
         { output: '文書' },
         'codex'
       )
+      const documentPosition = { x: 320, y: 840 }
+      db.apply(a.id, [{ type: 'upsert-node', node: { ...child, documentPosition } }])
       db.select(b.id)
       db.close()
       db = new SpaceDatabase(file)
@@ -53,7 +55,10 @@ describe('Space の保存', () => {
         spaces: [{ name: 'ロボ研の工具貸出' }, a, b]
       })
       expect(a.name).toBe('A')
-      expect(db.load(a.id).nodes).toEqual([{ ...node, x: 4, y: 9 }, child])
+      expect(db.load(a.id).nodes).toEqual([
+        { ...node, x: 4, y: 9 },
+        { ...child, documentPosition }
+      ])
       expect(db.load(b.id).nodes).toMatchObject([{ id: 1, instruction: '', output: '' }])
       expect(db.agent(a.id)).toBe('codex')
       expect(db.agent(b.id)).toBeNull()

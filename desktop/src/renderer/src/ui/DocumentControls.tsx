@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react'
 import { conversationPath } from '../domain/conversation'
 import type { GraphNode, NodeId } from '../domain/node'
 import { useGraphStore, useSpace } from '../persistence'
@@ -7,24 +6,13 @@ import { Icon } from './Icon'
 import { ReadingPreview } from './ReadingPreview'
 import { buttonClass } from './styles'
 
-function focusOtherFace(button: HTMLButtonElement, selector: string): void {
-  if (document.activeElement !== button) return
-  const card = button.closest('[data-document-node]')
-  requestAnimationFrame(() =>
-    card?.querySelector<HTMLButtonElement>(selector)?.focus({ preventScroll: true })
-  )
-}
-
 export function DocumentButton({ node }: { node: GraphNode }): React.JSX.Element {
   const { store } = useSpace()
-  const preview = useRef<{ route: Map<NodeId, number>; cancel: () => void } | null>(null)
-  useEffect(() => () => preview.current?.cancel(), [])
   const label = node.artifact ? '設計文書を開く' : '設計文書を作成'
 
-  function open(button: HTMLButtonElement): void {
+  function open(): void {
     const { nodes } = store.getState()
-    if (preview.current && preview.current.route === store.getState().documentRoute) return
-    preview.current?.cancel()
+    if (store.getState().documentRoute?.target === node.id) return
     const depth = new Map<NodeId, number>()
     try {
       for (const turn of conversationPath(node, (id) =>
@@ -33,31 +21,21 @@ export function DocumentButton({ node }: { node: GraphNode }): React.JSX.Element
         depth.set(turn.id, Math.max(0, ...turn.parents.map((id) => (depth.get(id) ?? 0) + 1)))
       }
     } catch {
-      // 履歴のエラーは文書面で表示する。
+      // 履歴のエラーは文書ノードに表示する。
       depth.set(node.id, 0)
     }
     const levels = depth.get(node.id) ?? 0
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     const step = reduced || !levels ? 0 : Math.min(160, 540 / levels)
     const route = new Map([...depth].map(([id, level]) => [id, Math.max(0, level - 1) * step]))
-    store.setState({ documentRoute: route })
-    const timer = window.setTimeout(
-      () => {
-        preview.current = null
-        if (store.getState().documentRoute !== route) return
-        store.setState({ documentRoute: null })
-        focusOtherFace(button, '[data-document-back]')
-        store.getState().flip(node.id)
-      },
-      reduced ? 160 : levels * step + 260
-    )
-    preview.current = {
-      route,
-      cancel: () => {
-        clearTimeout(timer)
-        if (store.getState().documentRoute === route) store.setState({ documentRoute: null })
+    store.setState({
+      enlarged: null,
+      documentRoute: {
+        target: node.id,
+        delays: route,
+        duration: reduced ? 160 : levels * step + 260
       }
-    }
+    })
   }
 
   return (
@@ -67,14 +45,14 @@ export function DocumentButton({ node }: { node: GraphNode }): React.JSX.Element
       title={label}
       aria-label={label}
       className={`nodrag grid size-[33px] shrink-0 place-items-center rounded border hover:bg-button-hover ${node.artifact ? 'border-document bg-document-surface text-document' : 'border-button-line text-ink'}`}
-      onClick={(event) => open(event.currentTarget)}
+      onClick={open}
     >
       <Icon name="document" />
     </button>
   )
 }
 
-export function DocumentFace({
+export function DocumentContent({
   node,
   preview = false
 }: {
@@ -82,7 +60,7 @@ export function DocumentFace({
   preview?: boolean
 }): React.JSX.Element {
   const { store } = useSpace()
-  const busy = useGraphStore((state) => state.pending.includes(node.id))
+  const busy = useGraphStore((state) => state.pendingDocuments.includes(node.id))
   const error = useGraphStore((state) => state.errors[node.id])
   const article = node.artifact && <Answer source={node.artifact.markdown} label="設計文書" />
   function download(): void {
@@ -97,13 +75,13 @@ export function DocumentFace({
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   return (
-    <div className="document-face flex h-full flex-col gap-2">
+    <div className="flex flex-col gap-2">
       {article &&
         (preview ? (
           <ReadingPreview
-            maxHeight="100%"
+            maxHeight={320}
             label="設計文書の続きを読む"
-            onExpand={() => store.getState().enlarge(node.id)}
+            onExpand={() => store.getState().enlarge(node.id, true)}
           >
             {article}
           </ReadingPreview>
@@ -141,19 +119,6 @@ export function DocumentFace({
             ↓
           </button>
         )}
-        <button
-          type="button"
-          data-document-back
-          className={`nodrag ${buttonClass}`}
-          title="回答に戻る"
-          aria-label="回答に戻る"
-          onClick={(event) => {
-            focusOtherFace(event.currentTarget, '[data-document-open]')
-            store.getState().flip(node.id)
-          }}
-        >
-          ↶
-        </button>
       </div>
     </div>
   )

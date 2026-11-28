@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useGraphStore } from '../persistence'
 import { Answer } from './Answer'
-import { DocumentFace } from './DocumentControls'
+import { DocumentContent } from './DocumentControls'
 import { FollowUp } from './FollowUp'
 import { Icon } from './Icon'
 import { ghostButtonClass } from './styles'
@@ -10,7 +10,7 @@ import { ghostButtonClass } from './styles'
 export function EnlargedView(): React.JSX.Element {
   const id = useGraphStore((state) => state.enlarged)
   const node = useGraphStore((state) => state.nodes.find((candidate) => candidate.id === id))
-  const flipped = useGraphStore((state) => id !== null && state.flipped.includes(id))
+  const isDocument = useGraphStore((state) => state.readingDocument)
   const enlarge = useGraphStore((state) => state.enlarge)
   const dialog = useRef<HTMLDialogElement>(null)
   const open = node !== undefined
@@ -39,13 +39,16 @@ export function EnlargedView(): React.JSX.Element {
       {node && (
         <div data-document-node>
           <header
-            className={`sticky top-0 z-10 flex items-center gap-2 px-2.5 py-1.5 ${flipped ? 'bg-document-surface' : 'bg-bar'}`}
+            className={`sticky top-0 z-10 flex items-center gap-2 px-2.5 py-1.5 ${isDocument ? 'bg-document-surface' : 'bg-bar'}`}
           >
-            <Icon name="prompt" className="size-3.5 text-ink-question" />
+            <Icon
+              name={isDocument ? 'document' : 'prompt'}
+              className="size-3.5 text-ink-question"
+            />
             <small className="font-mono text-[11px] tracking-[0.08em] font-semibold text-ink-question tabular-nums">
               #{String(node.id).padStart(2, '0')}
             </small>
-            {flipped && <span className="text-xs font-medium text-document">設計文書</span>}
+            {isDocument && <span className="text-xs text-document">設計文書</span>}
             <button
               type="button"
               title="グラフに戻る"
@@ -57,8 +60,8 @@ export function EnlargedView(): React.JSX.Element {
             </button>
           </header>
           <div className="flex flex-col gap-3 p-[clamp(16px,3vw,36px)]">
-            {flipped ? (
-              <DocumentFace node={node} />
+            {isDocument ? (
+              <DocumentContent node={node} />
             ) : (
               <>
                 <p className="border-b border-divider pb-2.5 text-[0.87em] leading-[1.55] font-medium whitespace-pre-wrap text-ink-question">

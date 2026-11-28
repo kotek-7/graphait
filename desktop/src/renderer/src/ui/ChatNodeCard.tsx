@@ -3,7 +3,6 @@ import { CARD_WIDTH } from '../domain/layout'
 import type { GraphNode } from '../domain/node'
 import { useGraphStore } from '../persistence'
 import { Answer } from './Answer'
-import { DocumentFace } from './DocumentControls'
 import { DraftEditor } from './DraftEditor'
 import { FollowUp } from './FollowUp'
 import { Icon } from './Icon'
@@ -39,8 +38,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
   const toggleMergeSource = useGraphStore((state) => state.toggleMergeSource)
   const trace = useGraphStore((state) => state.trace)
   const enlarge = useGraphStore((state) => state.enlarge)
-  const flipped = useGraphStore((state) => state.flipped.includes(chat.id))
-  const onRoute = useGraphStore((state) => state.documentRoute?.has(chat.id))
+  const onRoute = useGraphStore((state) => state.documentRoute?.delays.has(chat.id))
   const picking = role !== 'none'
 
   const outline =
@@ -70,7 +68,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
       <div inert={picking}>
         <header
           className={`flex cursor-grab items-center gap-2 rounded-t-[11px] border-b border-divider px-2.5 py-1.5 ${
-            draft ? 'bg-bar-draft' : flipped ? 'bg-document-surface' : 'bg-bar'
+            draft ? 'bg-bar-draft' : 'bg-bar'
           }`}
         >
           <Icon
@@ -80,7 +78,6 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           <small className="font-mono text-[11px] tracking-[0.08em] font-semibold text-ink-question tabular-nums">
             #{String(chat.id).padStart(2, '0')}
           </small>
-          {flipped && <span className="text-xs font-medium text-document">設計文書</span>}
           {!draft && (
             <button
               type="button"
@@ -94,45 +91,35 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
             </button>
           )}
         </header>
-        <div className="relative perspective-[1200px]">
-          <div
-            inert={flipped}
-            className={`flex flex-col gap-3 p-[13px] backface-hidden motion-safe:transition-transform motion-safe:duration-[280ms] ${flipped ? '-rotate-y-180' : ''}`}
-          >
-            {draft ? (
-              <DraftEditor node={chat} busy={busy} />
-            ) : (
-              <>
-                <ReadingPreview
-                  maxHeight={250}
-                  label="指示の続きを読む"
-                  onExpand={() => enlarge(chat.id)}
-                >
-                  <p className="nodrag cursor-text border-b border-divider pb-2.5 text-[0.87em] leading-[1.55] font-medium whitespace-pre-wrap text-ink-question select-text">
-                    {chat.instruction}
-                  </p>
-                </ReadingPreview>
-                <ReadingPreview
-                  maxHeight={320}
-                  label="回答の続きを読む"
-                  onExpand={() => enlarge(chat.id)}
-                >
-                  <Answer source={chat.output} label="AI の回答" />
-                </ReadingPreview>
-              </>
-            )}
-            {error && draft && (
-              <p role="alert" className="text-error">
-                {error}
-              </p>
-            )}
-            <FollowUp node={chat} />
-          </div>
-          {flipped && (
-            <div className="absolute inset-0 p-[13px]">
-              <DocumentFace node={chat} preview />
-            </div>
+        <div className="flex flex-col gap-3 p-[13px]">
+          {draft ? (
+            <DraftEditor node={chat} busy={busy} />
+          ) : (
+            <>
+              <ReadingPreview
+                maxHeight={250}
+                label="指示の続きを読む"
+                onExpand={() => enlarge(chat.id)}
+              >
+                <p className="nodrag cursor-text border-b border-divider pb-2.5 text-[0.87em] leading-[1.55] font-medium whitespace-pre-wrap text-ink-question select-text">
+                  {chat.instruction}
+                </p>
+              </ReadingPreview>
+              <ReadingPreview
+                maxHeight={320}
+                label="回答の続きを読む"
+                onExpand={() => enlarge(chat.id)}
+              >
+                <Answer source={chat.output} label="AI の回答" />
+              </ReadingPreview>
+            </>
           )}
+          {error && draft && (
+            <p role="alert" className="text-error">
+              {error}
+            </p>
+          )}
+          <FollowUp node={chat} />
         </div>
       </div>
       {(role === 'candidate' || role === 'picked') && !draft && (
