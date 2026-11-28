@@ -70,16 +70,50 @@ function draw() {
     p.setAttribute('d', 'M '+x+' '+y+' C '+(x+reach)+' '+y+' '+(endX-reach)+' '+endY+' '+endX+' '+endY);
     p.dataset.target=target;
     wires.append(p);
+    return p;
   }
   for(const n of nodes) for(const id of n.parents) {
     const parent=byId(id);
-    curve(parent.x+300,parent.y+44,n.x,n.y+44,n.id);
+    const line=curve(parent.x+300,parent.y+44,n.x,n.y+44,n.id);
+    if(!n.output && !pending.has(n.id)) addDisconnect(line,n,id);
   }
   if(gesture?.kind==='wire') {
     const n=gesture.node;
     curve(n.x+300,n.y+44,gesture.end.x,gesture.end.y);
   }
   updateTrace();
+}
+function addDisconnect(line,node,parentId) {
+  const point=line.getPointAtLength(line.getTotalLength()/2);
+  const group=document.createElementNS(line.namespaceURI,'g');
+  const label='接続を外す：#'+parentId+' → #'+node.id;
+  group.setAttribute('class','disconnect');
+  group.setAttribute('tabindex','0');
+  group.setAttribute('role','button');
+  group.setAttribute('aria-label',label);
+  const hit=line.cloneNode();
+  hit.setAttribute('class','hit');
+  const mark=document.createElementNS(line.namespaceURI,'g');
+  mark.setAttribute('transform','translate('+point.x+' '+point.y+')');
+  const circle=document.createElementNS(line.namespaceURI,'circle');
+  circle.setAttribute('r','10');
+  const cross=document.createElementNS(line.namespaceURI,'path');
+  cross.setAttribute('d','M-4 -4L4 4M4 -4L-4 4');
+  const title=document.createElementNS(line.namespaceURI,'title');
+  title.textContent=label;
+  mark.append(circle,cross,title);
+  group.append(hit,mark);
+  wires.append(group);
+  function remove() {
+    if(node.output||pending.has(node.id)) return;
+    node.parents=node.parents.filter(id=>id!==parentId);
+    save();render(node);draw();
+  }
+  group.onpointerdown=e=>e.stopPropagation();
+  mark.onclick=remove;
+  group.onkeydown=e=>{
+    if(e.key==='Enter'||e.key===' ') { e.preventDefault();remove(); }
+  };
 }
 function element(tag,cls,content) {
   const el=document.createElement(tag);
@@ -136,14 +170,14 @@ function setExpandLabel(button,open) {
   button.setAttribute('aria-expanded',String(open));
 }
 async function generate(n) {
-  pending.add(n.id); render(n);
+  pending.add(n.id); render(n);draw();
   try {
     const response=await fetch('/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({instruction:n.instruction,context:context(n)})});
     const data=await response.json();
     if(!response.ok) throw Error(data.error);
     n.output=data.output; save();
   } catch(error) { n.error=error.message; }
-  finally { pending.delete(n.id); render(n); delete n.error; }
+  finally { pending.delete(n.id); render(n);draw(); delete n.error; }
 }
 function followUp(n) {
   const box=element('input','follow-up');
@@ -208,23 +242,12 @@ function render(n) {
     inside.append(input,run);
     if(n.error) inside.append(element('p','error',n.error));
   }
-  const details=element('details','');
-  const summary=element('summary','context-count');
-  labelIcon(summary,'links','接続元の文脈 · '+n.parents.length+' 件');
-  summary.append(String(n.parents.length));
-  details.append(summary);
-  if(!n.parents.length) details.append(element('p','','この指示だけを送信'));
-  for(const id of n.parents) {
-    const parent=byId(id);
-    details.append(element('p','','#'+id+'　'+parent.instruction+'\n'+parent.output));
-    if(!done&&!busy) {
-      const cut=element('button','','接続を外す');
-      cut.onclick=()=>{n.parents=n.parents.filter(p=>p!==id);save();render(n);draw();};
-      details.append(cut);
-    }
-  }
   const bottom=element('div','node-bottom');
-  bottom.append(details,followUp(n));
+  const count=element('span','context-count');
+  count.setAttribute('role','img');
+  count.setAttribute('aria-label','接続元 '+n.parents.length+' 件');
+  count.append(icon('links'),String(n.parents.length));
+  bottom.append(count,followUp(n));
   inside.append(bottom); card.append(bar,inside);
   if(!done || n.parents.length) {
     const socket=element('button','socket input'); socket.title='接続元の入力'; socket.dataset.target=n.id;
@@ -326,7 +349,7 @@ function scaleAt(factor,x,y) {
   dx=x-(x-dx)*next/zoom;dy=y-(y-dy)*next/zoom;zoom=next;view();
 }
 field.addEventListener('wheel',e=>{
-  if(e.target.closest('textarea,.copy,details')&&!e.ctrlKey) return;
+  if(e.target.closest('textarea,.copy')&&!e.ctrlKey) return;
   e.preventDefault();const r=field.getBoundingClientRect();
   scaleAt(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top);
 },{passive:false});
@@ -334,7 +357,7 @@ $('#fit').onclick=fit;
 $('#minus').onclick=()=>scaleAt(.8,field.clientWidth/2,field.clientHeight/2);
 $('#plus').onclick=()=>scaleAt(1.25,field.clientWidth/2,field.clientHeight/2);
 $('#add').onclick=()=>add((field.clientWidth/2-dx)/zoom-150,(field.clientHeight/2-dy)/zoom-90);
-labelIcon($('.controls summary'),'help','操作ガイド');
+labelIcon($('#guide-button'),'help','操作ガイド');
 labelIcon($('#fit'),'fit','全体表示');
 labelIcon($('#add'),'plus','新規ノード');
 nodes.forEach(render);draw();fit();

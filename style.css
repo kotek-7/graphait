@@ -1,4 +1,4 @@
-*{box-sizing:border-box}body{margin:0;background:#212326;color:#e3e4e6;font:14px Inter,"Noto Sans JP",sans-serif;height:100dvh;display:flex;flex-direction:column}header,footer{display:flex;align-items:center;gap:18px;background:#2a2c30;padding:0 20px;z-index:2}header{height:54px;border-bottom:1px solid #141517}header b{font-size:20px;letter-spacing:-.7px}header i{font-style:normal;color:#f6aa70}.divider,footer{color:#aaaeb5}button,summary{cursor:pointer}button{font:inherit;color:inherit;background:#393c41;border:1px solid #51545a;border-radius:4px;padding:5px 10px}button:hover{background:#4a4d54}button:disabled{opacity:.55}header button,footer div{margin-left:auto}main{position:relative;flex:1;overflow:hidden;touch-action:none;background-image:radial-gradient(#494b50 1px,transparent 1px);background-size:20px 20px}#world{position:absolute;transform-origin:0 0}#wires{position:absolute;overflow:visible;width:1px;height:1px;pointer-events:none}#wires path{fill:none;stroke:#b6a0cb;stroke-width:3}.card{position:absolute;width:300px;background:#303236;border:1px solid #111215;border-radius:7px;box-shadow:0 4px 12px #0004}.card:focus-within{outline:1px solid #eea66d}.bar{background:#485763;border-radius:6px 6px 0 0;padding:9px 12px;display:flex;gap:10px;align-items:center;cursor:grab;touch-action:none}.draft .bar{background:#70553e}.bar small,.tag{font:11px "IBM Plex Mono",monospace;letter-spacing:.08em}.bar small{color:#dedfe0}.inside{padding:13px}.tag{color:#b3b6bc}.copy{white-space:pre-wrap;line-height:1.65;max-height:250px;overflow:auto;margin:6px 0 13px;overflow-wrap:anywhere}.copy:last-child{margin-bottom:0}textarea{display:block;width:100%;min-height:85px;resize:vertical;background:#222428;color:inherit;border:1px solid #55575d;border-radius:4px;padding:9px;font:inherit;margin:7px 0 12px}.run{background:#e4a779;color:#211a14;font-weight:600;border:0;width:100%}.socket{position:absolute;top:36px;touch-action:none;border-radius:50%;width:15px;height:15px;padding:0;background:#bea4d3;border:2px solid #25232a}.input{left:-8px}.output{right:-8px}.socket:hover{background:#fff}details{border-top:1px solid #46484c;margin-top:12px;padding-top:8px;font-size:12px;color:#b9bec5}details p{white-space:pre-wrap;overflow-wrap:anywhere}.error{color:#ffc299}footer{height:38px;font-size:12px;gap:20px}footer div{display:flex;align-items:center;gap:8px}footer button{padding:2px 7px}output{min-width:37px;text-align:center}@media(max-width:680px){footer span{display:none}header,footer{padding:0 10px;gap:8px}}
+*{box-sizing:border-box}body{margin:0;background:#212326;color:#e3e4e6;font:14px Inter,"Noto Sans JP",sans-serif;height:100dvh;display:flex;flex-direction:column}header,footer{display:flex;align-items:center;gap:18px;background:#2a2c30;padding:0 20px;z-index:2}header{height:54px;border-bottom:1px solid #141517}header b{font-size:20px;letter-spacing:-.7px}header i{font-style:normal;color:#f6aa70}.divider,footer{color:#aaaeb5}button{cursor:pointer}button{font:inherit;color:inherit;background:#393c41;border:1px solid #51545a;border-radius:4px;padding:5px 10px}button:hover{background:#4a4d54}button:disabled{opacity:.55}header button,footer div{margin-left:auto}main{position:relative;flex:1;overflow:hidden;touch-action:none;background-image:radial-gradient(#494b50 1px,transparent 1px);background-size:20px 20px}#world{position:absolute;transform-origin:0 0}#wires{position:absolute;overflow:visible;width:1px;height:1px;pointer-events:none}#wires path{fill:none;stroke:#b6a0cb;stroke-width:3}.card{position:absolute;width:300px;background:#303236;border:1px solid #111215;border-radius:7px;box-shadow:0 4px 12px #0004}.card:focus-within{outline:1px solid #eea66d}.bar{background:#485763;border-radius:6px 6px 0 0;padding:9px 12px;display:flex;gap:10px;align-items:center;cursor:grab;touch-action:none}.draft .bar{background:#70553e}.bar small,.tag{font:11px "IBM Plex Mono",monospace;letter-spacing:.08em}.bar small{color:#dedfe0}.inside{padding:13px}.tag{color:#b3b6bc}.copy{white-space:pre-wrap;line-height:1.65;max-height:250px;overflow:auto;margin:6px 0 13px;overflow-wrap:anywhere}.copy:last-child{margin-bottom:0}textarea{display:block;width:100%;min-height:85px;resize:vertical;background:#222428;color:inherit;border:1px solid #55575d;border-radius:4px;padding:9px;font:inherit;margin:7px 0 12px}.run{background:#e4a779;color:#211a14;font-weight:600;border:0;width:100%}.socket{position:absolute;top:36px;touch-action:none;border-radius:50%;width:15px;height:15px;padding:0;background:#bea4d3;border:2px solid #25232a}.input{left:-8px}.output{right:-8px}.socket:hover{background:#fff}.error{color:#ffc299}footer{height:38px;font-size:12px;gap:20px}footer div{display:flex;align-items:center;gap:8px}footer button{padding:2px 7px}output{min-width:37px;text-align:center}@media(max-width:680px){footer span{display:none}header,footer{padding:0 10px;gap:8px}}
 .output::before,.input::before{content:"";position:absolute;inset:-6px;border-radius:50%}.output{cursor:crosshair}.output:hover,.available .input{box-shadow:0 0 0 4px #bda3d83d}.hovered{outline:2px solid #c7a9e1}.drag-hint{position:fixed;z-index:5;pointer-events:none;border:1px solid #84718f;background:#38313f;color:#f4e7ff;padding:5px 9px;border-radius:4px;font-size:12px}.bar:active{cursor:grabbing}.run:hover{background:#f0bb91;color:#201710}
 
 .expand{margin-left:auto;padding:0;width:27px;height:23px;line-height:1;font-size:19px;color:#f6f7f8;background:#0002;border-color:#ffffff35}
@@ -22,29 +22,28 @@
 #wires path.incoming{stroke:#e2bdf6;stroke-width:4}
 .expand{background:transparent;border-color:transparent;color:#d4d8db}
 .expand:hover,.expand:focus-visible{background:#0003;color:white;border-color:#ffffff40}
-.controls{position:relative;margin:0;padding:0;border:0}
-.controls summary{padding:4px 0}
-.controls dl{position:absolute;bottom:100%;left:0;margin:0 0 6px;width:min(290px,88vw);padding:15px;background:#303236;border:1px solid #55575d;border-radius:6px;box-shadow:0 4px 16px #0004}
-.controls dt{color:#e3e4e6;font-weight:600}
-.controls dd{margin:3px 0 10px;line-height:1.6}
-.controls dd:last-child{margin-bottom:0}
 
 .icon{display:inline-block;width:17px;height:17px;vertical-align:middle;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 .bar{gap:7px;padding:6px 10px}
 .bar>.icon{width:14px;color:#d2dce4}
 .copy.question{font-weight:600;line-height:1.55;margin:0 0 10px}
 .copy.response{border-left:2px solid #657783;padding-left:10px;color:#d3d5d8;margin:0}
-.node-bottom{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:12px}
-.node-bottom details{border:0;margin:0;padding:0}
-.node-bottom details[open]{flex-basis:100%}
-.context-count{list-style:none;display:flex;align-items:center;gap:3px;padding:5px;color:#bca4cf;font:12px monospace}
-.context-count::-webkit-details-marker{display:none}
-.node-bottom .follow-up{width:0;flex:1;min-width:90px;margin:0}
 .inside>.run{display:block;width:36px;margin-left:auto;padding:5px}
 header button,#fit{display:grid;place-items:center;min-height:27px}
 .wait{animation:spin 1.3s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.wait{animation:none}}
-.controls summary{display:grid;place-items:center;list-style:none;border:1px solid #64676b;border-radius:50%;width:21px;height:21px;padding:0}
-.controls summary::-webkit-details-marker{display:none}
 .drag-hint{border-radius:5px;padding:4px 6px}
+
+#guide{position:fixed;inset:auto auto 40px 12px;width:min(290px,88vw);margin:0;padding:16px;border:1px solid #55575d;border-radius:6px;background:#303236;color:#eee;font-size:13px}
+#guide dd{margin:4px 0 10px;color:#bdc0c5}
+#guide-button{padding:2px 5px}
+#wires .hit{stroke:transparent;stroke-width:20;pointer-events:stroke}
+.disconnect>g{opacity:0;pointer-events:none}
+.disconnect:hover>g,.disconnect:focus-visible>g{opacity:1;pointer-events:all;cursor:pointer}
+.disconnect circle{fill:#433844;stroke:#ddbcdd}
+#wires .disconnect g path{stroke:#f3d9ed;stroke-width:2}
+
+.node-bottom{display:flex;align-items:center;gap:8px;margin-top:12px}
+.context-count{display:inline-flex;align-items:center;gap:3px;color:#c1abcd;font:12px monospace}
+.node-bottom .follow-up{flex:1;min-width:0;margin:0}
