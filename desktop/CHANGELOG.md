@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.1](https://github.com/kotek-7/graphait/compare/v0.4.0...v0.4.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* restore design document controls on graph nodes ([98fc1d8](https://github.com/kotek-7/graphait/commit/98fc1d8afc3c0d5f7813b655e10e0f7f16a62e63))
+* 拡大ビューの文字サイズをグラフの100%表示に統一 ([9f086f8](https://github.com/kotek-7/graphait/commit/9f086f8d21ab29c7569bc00d327f7e823727d5dc))
+* 拡大ビューの文字サイズをグラフの100%表示に統一 ([283b994](https://github.com/kotek-7/graphait/commit/283b99481f7eaa9853e0ce35597506acb2b8a5d6))
+* 設計文書ボタンの配置と操作を Electron 移行前に合わせる ([b2395fd](https://github.com/kotek-7/graphait/commit/b2395fdf92356189342d9dbd64efb60c85695b8d))
+
 ## [0.4.0](https://github.com/kotek-7/graphait/compare/v0.3.0...v0.4.0) (2026-11-28)
 
 
