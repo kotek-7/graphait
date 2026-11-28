@@ -1,5 +1,10 @@
 <!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Graphait · 設計グラフ</title><link rel="stylesheet" href="/style.css"></head><body>
 <header><b><i>⌘</i> Graphait</b><span class="divider">/</span><span>設計グラフ</span><button id="add">＋ 新規ノード</button></header>
 <main id="field" aria-label="設計グラフ"><div id="world"><svg id="wires"></svg><div id="cards"></div></div></main>
-<footer><span>● 空白へドラッグで分岐、回答へドラッグで合流</span><span>背景ドラッグで移動</span><div><button id="minus" aria-label="縮小">−</button><output id="scale"></output><button id="plus" aria-label="拡大">＋</button><button id="fit">全体表示</button></div></footer>
+<footer><details class="controls"><summary>操作ガイド</summary><dl>
+<dt>移動・ズーム</dt><dd>背景をドラッグ・ホイールで拡縮</dd>
+<dt>分岐</dt><dd>次の指示を入力して Enter、または右ソケットを空白へドラッグ</dd>
+<dt>合流</dt><dd>右ソケットを別の回答に重ねると、二つを引き継ぐ指示を作成</dd>
+<dt>文脈を追加</dt><dd>右ソケットを下書きに重ねて接続</dd>
+</dl></details><div><button id="minus" aria-label="縮小">−</button><output id="scale"></output><button id="plus" aria-label="拡大">＋</button><button id="fit">全体表示</button></div></footer>
 <script type="module" src="/app.js"></script></body></html>

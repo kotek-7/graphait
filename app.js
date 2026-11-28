@@ -48,28 +48,71 @@ function point(e) {
   const r=field.getBoundingClientRect();
   return {x:(e.clientX-r.left-dx)/zoom,y:(e.clientY-r.top-dy)/zoom};
 }
+let traced=null;
+function trace(node) {
+  if(gesture || traced===node) return;
+  traced=node;
+  updateTrace();
+}
+function updateTrace() {
+  for(const card of cards.children) {
+    card.classList.toggle('source',Boolean(traced?.parents.includes(Number(card.id.slice(1)))));
+  }
+  for(const wire of wires.children) {
+    wire.classList.toggle('incoming',traced!=null && wire.dataset.target===String(traced.id));
+  }
+}
 function draw() {
   wires.replaceChildren();
-  function curve(x,y,endX,endY) {
+  function curve(x,y,endX,endY,target='') {
     const reach=Math.max(50,Math.abs(endX-x)*.47);
     const p=document.createElementNS('http://www.w3.org/2000/svg','path');
     p.setAttribute('d', 'M '+x+' '+y+' C '+(x+reach)+' '+y+' '+(endX-reach)+' '+endY+' '+endX+' '+endY);
+    p.dataset.target=target;
     wires.append(p);
   }
   for(const n of nodes) for(const id of n.parents) {
     const parent=byId(id);
-    curve(parent.x+300,parent.y+44,n.x,n.y+44);
+    curve(parent.x+300,parent.y+44,n.x,n.y+44,n.id);
   }
   if(gesture?.kind==='wire') {
     const n=gesture.node;
     curve(n.x+300,n.y+44,gesture.end.x,gesture.end.y);
   }
+  updateTrace();
 }
 function element(tag,cls,content) {
   const el=document.createElement(tag);
   el.className=cls;
   if(content!==undefined) el.textContent=content;
   return el;
+}
+const glyphs={
+  prompt:'M3 4h18v12H9l-6 5z',
+  answer:'M4 6h16M4 12h16M4 18h10',
+  links:'M4 5h3c5 0 4 7 9 7h4M4 19h3c5 0 4-7 9-7',
+  send:'M5 12h14m-6-6 6 6-6 6',
+  expand:'M4 10V4h6m4 0h6v6M20 14v6h-6M10 20H4v-6',
+  collapse:'M10 4v6H4m10-6v6h6m0 4h-6v6m-4 0v-6H4',
+  fit:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M8 8h8v8H8z',
+  help:'M9 8a3 3 0 1 1 5 2c-2 1-2 2-2 4m0 3v.1',
+  plus:'M12 4v16M4 12h16',
+  wait:'M12 3a9 9 0 1 1-9 9'
+};
+function icon(name) {
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');
+  svg.setAttribute('class','icon '+name);
+  svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(svg.namespaceURI,'path');
+  path.setAttribute('d',glyphs[name]);
+  svg.append(path);
+  return svg;
+}
+function labelIcon(control,name,label) {
+  control.replaceChildren(icon(name));
+  control.title=label;
+  control.setAttribute('aria-label',label);
 }
 function context(n) {
   return n.parents.map(id=>{
@@ -89,9 +132,7 @@ enlarged.addEventListener('close',()=>{
   button.focus({preventScroll:true});
 });
 function setExpandLabel(button,open) {
-  button.textContent=open?'⤡':'⤢';
-  button.title=open?'グラフに戻る':'ノードを拡大';
-  button.setAttribute('aria-label',button.title);
+  labelIcon(button,open?'collapse':'expand',open?'グラフに戻る':'ノードを拡大');
   button.setAttribute('aria-expanded',String(open));
 }
 async function generate(n) {
@@ -127,9 +168,14 @@ function render(n) {
   const done=Boolean(n.output), busy=pending.has(n.id);
   const card=element('article','card'+(done?'':' draft'));
   card.id='n'+n.id;
+  card.onpointerenter=()=>trace(n);
+  card.onpointerleave=()=>trace(dropNode(document.activeElement));
+  card.addEventListener('focusin',()=>trace(n));
+  card.addEventListener('focusout',e=>trace(dropNode(e.relatedTarget)));
   card.style.left=n.x+'px'; card.style.top=n.y+'px';
   const bar=element('div','bar');
-  bar.append(element('small','','#'+String(n.id).padStart(2,'0')),element('strong','',done?'設計ターン':busy?'生成中…':'新しい指示'));
+  bar.append(icon(busy?'wait':'prompt'),element('small','','#'+String(n.id).padStart(2,'0')));
+  bar.title=busy?'生成中':done?'設計ターン':'下書き';
   const expand=element('button','expand');
   setExpandLabel(expand,enlarged.querySelector('.card')?.id===card.id);
   expand.onclick=()=>{
@@ -144,15 +190,16 @@ function render(n) {
     if(!enlarged.open && !e.target.closest('button')) start(e,{kind:'move',node:n});
   };
   const inside=element('div','inside');
-  inside.append(element('span','tag','指示'));
+
   if(done) {
-    inside.append(element('p','copy',n.instruction),element('span','tag','回答'),element('p','copy',n.output));
+    inside.append(element('p','copy question',n.instruction),element('p','copy response',n.output));
   } else {
     const input=element('textarea','');
     input.placeholder='この文脈で考えたいこと…';
     input.value=n.instruction; input.disabled=busy;
     input.oninput=()=>{n.instruction=input.value; save();};
     const run=element('button','run',busy?'生成中…':'回答を生成');
+    labelIcon(run,busy?'wait':'send',busy?'生成中':'回答を生成');
     run.disabled=busy;
     run.onclick=async()=>{
       if(!input.value.trim()) return input.focus();
@@ -162,7 +209,10 @@ function render(n) {
     if(n.error) inside.append(element('p','error',n.error));
   }
   const details=element('details','');
-  details.append(element('summary','','接続元の文脈 · '+n.parents.length+' 件'));
+  const summary=element('summary','context-count');
+  labelIcon(summary,'links','接続元の文脈 · '+n.parents.length+' 件');
+  summary.append(String(n.parents.length));
+  details.append(summary);
   if(!n.parents.length) details.append(element('p','','この指示だけを送信'));
   for(const id of n.parents) {
     const parent=byId(id);
@@ -173,7 +223,9 @@ function render(n) {
       details.append(cut);
     }
   }
-  inside.append(details,followUp(n)); card.append(bar,inside);
+  const bottom=element('div','node-bottom');
+  bottom.append(details,followUp(n));
+  inside.append(bottom); card.append(bar,inside);
   if(!done || n.parents.length) {
     const socket=element('button','socket input'); socket.title='接続元の入力'; socket.dataset.target=n.id;
     card.append(socket);
@@ -200,13 +252,26 @@ function branch(n,otherParent,instruction='') {
   for(const other of nodes.filter(o=>Math.abs(o.x-x)<310).sort((a,b)=>a.y-b.y)) {
     if(y+230>other.y) y=Math.max(y,other.y+document.getElementById('n'+other.id).offsetHeight+35);
   }
-  const child=add(x,y,parents,instruction);fit();
+  const child=add(x,y,parents,instruction);
+  reveal(child);
   return child;
+}
+function reveal(n) {
+  const card=document.getElementById('n'+n.id);
+  function shift(start,size,available) {
+    const end=available-16;
+    if(start<16 || size>end-16) return 16-start;
+    return Math.min(0,end-start-size);
+  }
+  dx+=shift(dx+n.x*zoom,card.offsetWidth*zoom,field.clientWidth);
+  dy+=shift(dy+n.y*zoom,card.offsetHeight*zoom,field.clientHeight);
+  view();
 }
 function start(e,action) {
   if(gesture) return;
   e.preventDefault();field.setPointerCapture(e.pointerId);
   if(action.kind==='wire') {
+    trace(null);
     for(const n of nodes) if(canConnect(n,action.node)||canMerge(n,action.node)) document.getElementById('n'+n.id).classList.add('available');
   }
   gesture={...action,id:e.pointerId,sx:e.clientX,sy:e.clientY,ox:action.node?.x??dx,oy:action.node?.y??dy};
@@ -225,8 +290,9 @@ field.onpointermove=e=>{
     const connect=canConnect(n,g.node);
     const merge=canMerge(n,g.node);
     if(connect||merge) target.closest('.card').classList.add('hovered');
-    hint.textContent=merge?'離して二つの回答から新しい指示':connect?'離して文脈に追加':n?'空白か下書きへドラッグ':'離して新しい指示';
-    hint.hidden=false;
+    hint.replaceChildren(icon(merge||connect?'links':'plus'));
+    hint.hidden=Boolean(n && !connect && !merge);
+
     hint.style.left=Math.min(e.clientX+16,innerWidth-hint.offsetWidth-5)+'px';
     hint.style.top=Math.min(e.clientY+16,innerHeight-hint.offsetHeight-5)+'px';
   }
@@ -249,7 +315,7 @@ field.onpointerup=e=>{
     } else if(canMerge(n,g.node)) branch(g.node,n);
     else if(Math.hypot(e.clientX-g.sx,e.clientY-g.sy)<4) branch(g.node);
     else if(target && field.contains(target)&&!target.closest('.card')) {
-      const p=point(e);add(p.x,p.y-44,[g.node.id]);
+      const p=point(e);reveal(add(p.x,p.y-44,[g.node.id]));
     }
   }
   save();draw();
@@ -268,4 +334,7 @@ $('#fit').onclick=fit;
 $('#minus').onclick=()=>scaleAt(.8,field.clientWidth/2,field.clientHeight/2);
 $('#plus').onclick=()=>scaleAt(1.25,field.clientWidth/2,field.clientHeight/2);
 $('#add').onclick=()=>add((field.clientWidth/2-dx)/zoom-150,(field.clientHeight/2-dy)/zoom-90);
+labelIcon($('.controls summary'),'help','操作ガイド');
+labelIcon($('#fit'),'fit','全体表示');
+labelIcon($('#add'),'plus','新規ノード');
 nodes.forEach(render);draw();fit();
