@@ -1,8 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
+import type {
+  DocumentRequest,
+  AnswerRequest,
+  GenerateOutput,
+  ArtifactOutput
+} from '../renderer/src/api/types'
+import type { AgentAnswer } from './generation'
 import type { AgentName } from '../preload/settings'
 import type { Space } from '../preload/spaces'
-import type { GraphNode } from '../renderer/src/domain/node'
+import { restoreCheckpoints, type GraphNode } from '../renderer/src/domain/node'
 import type { Change } from '../renderer/src/persistence/repository'
 import demo from '../renderer/src/domain/fixtures/tool-loan.json'
 
@@ -25,6 +32,15 @@ export class SpaceDatabase {
             singleton INTEGER PRIMARY KEY CHECK(singleton=1), space TEXT NOT NULL REFERENCES spaces(id)
           );
         `)
+        // 旧形式では Claude のツール履歴がノードの checkpoint に含まれていた。
+        if (!this.db.prepare("SELECT 1 FROM pragma_table_info('nodes') WHERE name='tools'").get()) {
+          this.db.exec(`
+            ALTER TABLE nodes ADD COLUMN tools TEXT;
+            UPDATE nodes SET tools=json_extract(data,'$.checkpoint.toolHistory'),
+              data=json_remove(data,'$.checkpoint.toolHistory')
+            WHERE json_type(data,'$.checkpoint.toolHistory')='array';
+          `)
+        }
         if (!this.db.prepare('SELECT 1 FROM spaces LIMIT 1').get()) {
           this.insertSpace({ id: 'tool-loan', name: 'ロボ研の工具貸出' }, demo as GraphNode[], true)
           this.select('tool-loan')
@@ -68,7 +84,7 @@ export class SpaceDatabase {
     this.db
       .prepare('INSERT INTO spaces(id,name,needs_layout) VALUES (?,?,?)')
       .run(space.id, space.name, Number(layout))
-    const insert = this.db.prepare('INSERT INTO nodes VALUES (?,?,?)')
+    const insert = this.db.prepare('INSERT INTO nodes(space,id,data) VALUES (?,?,?)')
     for (const node of nodes) insert.run(space.id, node.id, JSON.stringify(node))
   }
 
@@ -102,7 +118,11 @@ export class SpaceDatabase {
   apply(id: string, changes: Change[]): void {
     this.transaction(() => {
       this.space(id)
-      const put = this.db.prepare('INSERT OR REPLACE INTO nodes VALUES (?,?,?)')
+      const put = this.db.prepare(`INSERT INTO nodes(space,id,data) VALUES (?,?,?)
+        ON CONFLICT(space,id) DO UPDATE SET data=CASE WHEN json_extract(nodes.data,'$.output')=''
+          THEN excluded.data
+          ELSE json_patch(nodes.data,json_object('x',excluded.data->>'$.x','y',excluded.data->>'$.y','width',excluded.data->>'$.width'))
+        END WHERE nodes.data->>'$.output'='' OR nodes.data->>'$.output'=excluded.data->>'$.output'`)
       const move = this.db.prepare(
         "UPDATE nodes SET data=json_set(data,'$.x',?,'$.y',?) WHERE space=? AND id=?"
       )
@@ -123,8 +143,85 @@ export class SpaceDatabase {
   agent(id: string): AgentName | null {
     return this.space(id).agent
   }
-  bind(id: string, agent: AgentName): void {
-    this.db.prepare('UPDATE spaces SET agent=? WHERE id=? AND agent IS NULL').run(agent, id)
+  private bind(id: string, agent: AgentName): void {
+    const bound = this.agent(id)
+    if (bound && bound !== agent) throw new Error('Space の生成エージェントが一致しません。')
+    if (!bound) this.db.prepare('UPDATE spaces SET agent=? WHERE id=?').run(agent, id)
+  }
+
+  readTools(id: string, node: number): unknown[] {
+    const row = this.db.prepare('SELECT tools FROM nodes WHERE space=? AND id=?').get(id, node)
+    if (!row) throw new Error('参照したノードが見つかりません。')
+    return row.tools ? JSON.parse(String(row.tools)) : []
+  }
+
+  private node(id: string, target: number): GraphNode {
+    const row = this.db.prepare('SELECT data FROM nodes WHERE space=? AND id=?').get(id, target)
+    if (!row) throw new Error('対象ノードが見つかりません。')
+    return restoreCheckpoints([JSON.parse(String(row.data))])[0]
+  }
+
+  savedAnswer(id: string, input: AnswerRequest): GenerateOutput | undefined {
+    const node = this.node(id, input.targetId)
+    const parents = input.sourceIds ?? []
+    if (
+      node.instruction !== input.instruction ||
+      node.parents.length !== parents.length ||
+      !node.parents.every((p, i) => p === parents[i])
+    )
+      throw new Error('下書きの指示または参照元が変わりました。')
+    if (!node.output) return undefined
+    if (!node.checkpoint) throw new Error('この回答には再開地点がありません。')
+    return { output: node.output, checkpoint: node.checkpoint }
+  }
+
+  savedDocument(id: string, input: DocumentRequest): ArtifactOutput | undefined {
+    const node = this.node(id, input.targetId)
+    if (!node.output || input.sourceIds?.length !== 1 || input.sourceIds[0] !== node.id)
+      throw new Error('設計文書の対象ノードが一致しません。')
+    return node.artifact ? { output: node.artifact.markdown } : undefined
+  }
+
+  saveAnswer(id: string, input: AnswerRequest, result: AgentAnswer): GenerateOutput {
+    const { output, checkpoint, tools } = result
+    return this.transaction(() => {
+      const saved = this.savedAnswer(id, input)
+      if (saved) return saved
+      this.bind(id, checkpoint.agent)
+      this.db
+        .prepare(
+          `UPDATE nodes SET data=json_set(data,'$.output',?,'$.checkpoint',json(?)),tools=?
+        WHERE space=? AND id=?`
+        )
+        .run(
+          output,
+          JSON.stringify(checkpoint),
+          tools?.length ? JSON.stringify(tools) : null,
+          id,
+          input.targetId
+        )
+      return { output, checkpoint }
+    })
+  }
+
+  saveDocument(
+    id: string,
+    input: DocumentRequest,
+    result: ArtifactOutput,
+    agent: AgentName
+  ): ArtifactOutput {
+    return this.transaction(() => {
+      const saved = this.savedDocument(id, input)
+      if (saved) return saved
+      this.bind(id, agent)
+      this.db
+        .prepare(
+          `UPDATE nodes SET data=json_set(data,'$.artifact',json_object('kind','design','markdown',?))
+        WHERE space=? AND id=?`
+        )
+        .run(result.output, id, input.targetId)
+      return { output: result.output }
+    })
   }
   close(): void {
     this.db.close()

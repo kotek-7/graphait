@@ -1,10 +1,15 @@
-import type { GenerateInput, GenerateOutput, ArtifactInput } from '../renderer/src/api/types'
+import type {
+  AnswerRequest,
+  GenerateOutput,
+  DocumentRequest,
+  ArtifactOutput
+} from '../renderer/src/api/types'
 import type { Change } from '../renderer/src/persistence/repository'
 import type { GraphNode } from '../renderer/src/domain/node'
 
 export interface SpaceGenerationApi {
-  generate(space: string, input: GenerateInput): Promise<GenerateOutput>
-  createArtifact(space: string, input: ArtifactInput): Promise<{ output: string }>
+  generate(space: string, input: AnswerRequest): Promise<GenerateOutput>
+  createArtifact(space: string, input: DocumentRequest): Promise<ArtifactOutput>
 }
 
 export interface Space {

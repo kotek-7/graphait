@@ -4,16 +4,9 @@ import type { Change } from './repository'
 const sameParents = (a: NodeId[], b: NodeId[]): boolean =>
   a.length === b.length && a.every((id, i) => id === b[i])
 
-// 座標以外の中身が同じか。artifact は変わるときに作り直されるので、参照で比べる。
+// 回答・再開地点・設計文書は main で保存済み。編集可能な項目だけをキューへ送る。
 function sameContent(a: GraphNode, b: GraphNode): boolean {
-  return (
-    a.instruction === b.instruction &&
-    a.output === b.output &&
-    a.width === b.width &&
-    a.artifact === b.artifact &&
-    a.checkpoint === b.checkpoint &&
-    sameParents(a.parents, b.parents)
-  )
+  return a.instruction === b.instruction && a.width === b.width && sameParents(a.parents, b.parents)
 }
 
 // ストアの nodes の前後から、保存先へ伝える変更を作る。

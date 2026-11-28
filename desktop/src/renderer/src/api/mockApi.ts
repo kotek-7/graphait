@@ -1,4 +1,4 @@
-import type { GraphaitApi } from './types'
+import type { TextGenerationApi } from './types'
 
 export interface MockApiOptions {
   // 返事までの待ち時間。待機中の表示を確かめるために、少し置く。
@@ -11,7 +11,7 @@ const wait = async (ms: number): Promise<void> => {
 
 // バックエンドの代わりに返事をする偽物。同じ入力には同じ返事を返す。
 // 指示に「失敗」と書くと、エラーの表示を確かめられるよう、わざと失敗する。
-export function createMockApi({ delayMs = 0 }: MockApiOptions = {}): GraphaitApi {
+export function createMockApi({ delayMs = 0 }: MockApiOptions = {}): TextGenerationApi {
   return {
     generate: async ({ instruction, context }) => {
       await wait(delayMs)

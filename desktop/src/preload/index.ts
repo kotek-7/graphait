@@ -1,17 +1,17 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { SettingsApi } from './settings'
 import type { SpacesApi, SpaceGenerationApi } from './spaces'
-import type { GenerateOutput } from '../renderer/src/api/types'
+import type { GenerateOutput, ArtifactOutput } from '../renderer/src/api/types'
 
-async function request(channel: string, space: string, input: unknown): Promise<GenerateOutput> {
+async function request<T>(channel: string, space: string, input: unknown): Promise<T> {
   const result = await ipcRenderer.invoke(channel, space, input)
   if ('error' in result) throw new Error(result.error)
   return result
 }
 
 const api: SpaceGenerationApi = {
-  generate: (space, input) => request('graphait:generate', space, input),
-  createArtifact: (space, input) => request('graphait:document', space, input)
+  generate: (space, input) => request<GenerateOutput>('graphait:generate', space, input),
+  createArtifact: (space, input) => request<ArtifactOutput>('graphait:document', space, input)
 }
 
 contextBridge.exposeInMainWorld('api', api)

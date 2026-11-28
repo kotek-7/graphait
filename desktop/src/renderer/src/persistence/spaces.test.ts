@@ -30,13 +30,17 @@ it.each(['success', 'error'])('別の Space の入力中に生成が完了する
   const pending = first.store.getState().generate(1)
   const second = await openSpace('b')
   second.store.getState().setDraftText(1, 'B の下書き')
-  if (outcome === 'success') response.resolve({ output: 'A の回答' })
+  if (outcome === 'success')
+    response.resolve({
+      output: 'A の回答',
+      checkpoint: { agent: 'codex', threadId: 't', turnId: 'u' }
+    })
   else response.reject(new Error('A の失敗'))
   await pending
   await Promise.all([first.queue.flush(), second.queue.flush()])
   expect(generate).toHaveBeenCalledWith('a', expect.objectContaining({ instruction: 'A' }))
   expect(b.snapshot()[0]).toMatchObject({ instruction: 'B の下書き', output: '' })
   expect(second.store.getState().errors).toEqual({})
-  if (outcome === 'success') expect(a.snapshot()[0].output).toBe('A の回答')
+  if (outcome === 'success') expect(first.store.getState().nodes[0].output).toBe('A の回答')
   else expect(first.store.getState().errors[1]).toBe('A の失敗')
 })

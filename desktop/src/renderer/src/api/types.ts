@@ -14,13 +14,26 @@ export interface GenerateInput extends ArtifactInput {
 }
 
 export interface GenerateOutput {
-  checkpoint?: AgentCheckpoint
+  checkpoint: AgentCheckpoint
   output: string
+}
+
+export interface ArtifactOutput {
+  output: string
+}
+
+export type AnswerRequest = GenerateInput & { targetId: NodeId }
+export type DocumentRequest = ArtifactInput & { targetId: NodeId }
+
+// チェックポイントを持たない HTTP 版とデモ用の生成 API。
+export interface TextGenerationApi {
+  generate(input: GenerateInput): Promise<{ output: string }>
+  createArtifact(input: ArtifactInput): Promise<ArtifactOutput>
 }
 
 // 画面からバックエンドへ頼む窓口。Space に選んだエージェントを preload 経由で呼ぶ。
 // 失敗したときは、利用者に見せてよい日本語の message を持つ Error で reject する。
 export interface GraphaitApi {
-  generate: (input: GenerateInput) => Promise<GenerateOutput>
-  createArtifact: (input: ArtifactInput) => Promise<{ output: string }>
+  generate: (input: AnswerRequest) => Promise<GenerateOutput>
+  createArtifact: (input: DocumentRequest) => Promise<ArtifactOutput>
 }

@@ -150,11 +150,20 @@ app.whenReady().then(async () => {
       const cancel = (): void => controller.abort()
       event.sender.once('destroyed', cancel)
       try {
+        const saved =
+          kind === 'generate' ? db().savedAnswer(id, input) : db().savedDocument(id, input)
+        if (saved) return saved
         const agent =
           binding.agent === 'claude' ? (await import('./claude')).claudeAgent : codexAgent
-        const result = await agent[kind](input, controller.signal)
-        db().bind(id, binding.agent)
-        return result
+        const readTools = (node: number): unknown[] => db().readTools(id, node)
+        if (kind === 'generate') {
+          const answer = await agent.generate(input, controller.signal, readTools)
+          controller.signal.throwIfAborted()
+          return db().saveAnswer(id, input, answer)
+        }
+        const document = await agent.createArtifact(input, controller.signal, readTools)
+        controller.signal.throwIfAborted()
+        return db().saveDocument(id, input, document, binding.agent)
       } catch (error) {
         return { error: error instanceof Error ? error.message : '生成できませんでした。' }
       } finally {

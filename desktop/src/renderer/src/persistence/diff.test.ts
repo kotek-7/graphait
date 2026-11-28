@@ -43,10 +43,10 @@ describe('diffNodes', () => {
     ])
   })
 
-  it('中身が変わったら upsert にする', () => {
+  it('確定した回答を保存キューに送り返さない', () => {
     const before = [node(1, { output: '' })]
     const after = [{ ...before[0], output: '回答が届いた' }]
-    expect(diffNodes(before, after)).toEqual([{ type: 'upsert-node', node: after[0] }])
+    expect(diffNodes(before, after)).toEqual([])
   })
 
   it('中身と座標が同時に変わっても upsert の一つで足りる', () => {

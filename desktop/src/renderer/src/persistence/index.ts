@@ -7,9 +7,9 @@ import { createWriteQueue } from './writeQueue'
 
 export async function openSpace(id: string): Promise<SpaceSession> {
   const saved = await window.spaces.load(id)
-  const store = createGraphStore(saved.nodes, spaceApi(id))
-  store.setState({ needsLayout: saved.needsLayout })
   const queue = createWriteQueue({ apply: (changes) => window.spaces.apply(id, changes) })
+  const store = createGraphStore(saved.nodes, spaceApi(id, queue))
+  store.setState({ needsLayout: saved.needsLayout })
   attachPersistence(store, queue)
   return { id, store, queue }
 }

@@ -1,8 +1,19 @@
+import type { WriteQueue } from '../persistence/writeQueue'
 import type { GraphaitApi } from './types'
 
-export function spaceApi(id: string): GraphaitApi {
+export function spaceApi(id: string, queue: WriteQueue): GraphaitApi {
+  async function flush(): Promise<void> {
+    await queue.flush()
+    if (queue.status() === 'error') throw new Error('生成に使うノードを保存できませんでした。')
+  }
   return {
-    generate: (input) => window.api.generate(id, input),
-    createArtifact: (input) => window.api.createArtifact(id, input)
+    generate: async (input) => {
+      await flush()
+      return window.api.generate(id, input)
+    },
+    createArtifact: async (input) => {
+      await flush()
+      return window.api.createArtifact(id, input)
+    }
   }
 }

@@ -3,7 +3,6 @@ import { claudeAgent } from './claude'
 
 const sdk = vi.hoisted(() => ({
   getSessionMessages: vi.fn(),
-  forkSession: vi.fn(),
   query: vi.fn()
 }))
 vi.mock('@anthropic-ai/claude-agent-sdk', () => sdk)
@@ -14,7 +13,6 @@ const a = { id: 1, parents: [], instruction: 'root', output: 'alpha', checkpoint
 beforeEach(() => {
   vi.resetAllMocks()
   sdk.getSessionMessages.mockResolvedValue([{ uuid: 'a' }])
-  sdk.forkSession.mockResolvedValue({ sessionId: 'fork' })
   sdk.query.mockImplementation(() => {
     async function* messages(): AsyncGenerator<unknown> {
       yield {
@@ -37,15 +35,14 @@ beforeEach(() => {
 it('同時に同じ親から二つ生成しても一方だけが元のセッションを進める', async () => {
   const input = { sourceIds: [1], context: [a], instruction: 'child' }
   const [first] = await Promise.all([claudeAgent.generate(input), claudeAgent.generate(input)])
-  expect(sdk.query.mock.calls.map(([request]) => request.options.resume).sort()).toEqual([
-    'fork',
-    's'
-  ])
-  expect(sdk.forkSession).toHaveBeenCalledWith('s', { upToMessageId: 'a' })
-  expect(first.checkpoint).toMatchObject({
-    messageId: 'final',
-    toolHistory: [{ type: 'tool_use' }, { type: 'tool_result' }]
-  })
+  expect(sdk.query.mock.calls.map(([request]) => request.options)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ resume: 's', forkSession: true, resumeSessionAt: 'a' }),
+      expect.not.objectContaining({ forkSession: true })
+    ])
+  )
+  expect(first.checkpoint).toEqual({ agent: 'claude', sessionId: 'new', messageId: 'final' })
+  expect(first.tools).toMatchObject([{ type: 'tool_use' }, { type: 'tool_result' }])
 })
 it('合流には未共有の枝の操作記録と明示的な言及を一度ずつ渡す', async () => {
   const other = {
@@ -55,25 +52,31 @@ it('合流には未共有の枝の操作記録と明示的な言及を一度ず�
     output: 'beta',
     checkpoint: {
       ...checkpoint,
-      sessionId: 'other',
-      toolHistory: [{ type: 'tool_result', content: 'record' }]
+      sessionId: 'other'
     }
   }
   const mention = { mention: 1, instruction: a.instruction, output: a.output }
-  await claudeAgent.generate({
-    sourceIds: [1, 2],
-    context: [a, other, mention],
-    instruction: 'merge'
-  })
+  const tools = [{ type: 'tool_result', content: 'record' }]
+  const readTools = vi.fn(() => tools)
+  await claudeAgent.generate(
+    {
+      sourceIds: [1, 2],
+      context: [a, other, mention],
+      instruction: 'merge'
+    },
+    undefined,
+    readTools
+  )
+  expect(readTools.mock.calls).toEqual([[2]])
   const { prompt, options } = sdk.query.mock.calls[0][0]
-  expect(options.resume).toBe('fork')
+  expect(options).toMatchObject({ resume: 's', forkSession: true, resumeSessionAt: 'a' })
   expect(JSON.parse(prompt.split('\n')[1])).toEqual([
     {
       id: 2,
       parents: [],
       instruction: 'other',
       output: 'beta',
-      tools: other.checkpoint.toolHistory
+      tools
     },
     mention
   ])
@@ -82,7 +85,12 @@ it('文書を専用セッションで作り、失われた参照では開始し�
   expect(await claudeAgent.createArtifact({ sourceIds: [1], context: [a] })).toEqual({
     output: 'done'
   })
-  expect(sdk.query.mock.calls[0][0].options).toMatchObject({ resume: 'fork', tools: [] })
+  expect(sdk.query.mock.calls[0][0].options).toMatchObject({
+    resume: 's',
+    forkSession: true,
+    resumeSessionAt: 'a',
+    tools: []
+  })
   sdk.getSessionMessages.mockResolvedValue([])
   await expect(
     claudeAgent.generate({ sourceIds: [1], context: [a], instruction: 'child' })

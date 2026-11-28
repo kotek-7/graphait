@@ -117,6 +117,7 @@ export function createGraphStore(
           nodes.find((candidate) => candidate.id === key)
         )
         const { output } = await graphaitApi.createArtifact({
+          targetId: id,
           sourceIds: [id],
           context: withCheckpoints(context, nodes)
         })
@@ -171,6 +172,7 @@ export function createGraphStore(
           return parent
         })
         const { output, checkpoint } = await graphaitApi.generate({
+          targetId: id,
           instruction: node.instruction,
           sourceIds: node.parents,
           context: withCheckpoints(generationContext(sources, lookup), nodes)

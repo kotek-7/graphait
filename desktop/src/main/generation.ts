@@ -1,12 +1,24 @@
-import type { ArtifactInput, GenerateInput, GenerationContext } from '../renderer/src/api/types'
+import type {
+  ArtifactInput,
+  GenerateInput,
+  GenerationContext,
+  GenerateOutput,
+  ArtifactOutput
+} from '../renderer/src/api/types'
 import type { AgentCheckpoint } from '../renderer/src/domain/node'
 
+export interface AgentAnswer extends GenerateOutput {
+  tools?: unknown[]
+}
+export type ReadTools = (node: number) => unknown[]
+
 export interface GenerationAgent {
-  generate(
-    input: GenerateInput,
-    signal?: AbortSignal
-  ): Promise<{ output: string; checkpoint: AgentCheckpoint }>
-  createArtifact(input: ArtifactInput, signal?: AbortSignal): Promise<{ output: string }>
+  generate(input: GenerateInput, signal?: AbortSignal, readTools?: ReadTools): Promise<AgentAnswer>
+  createArtifact(
+    input: ArtifactInput,
+    signal?: AbortSignal,
+    readTools?: ReadTools
+  ): Promise<ArtifactOutput>
 }
 
 export const documentPrompt =

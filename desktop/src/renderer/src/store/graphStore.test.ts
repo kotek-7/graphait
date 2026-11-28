@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { GraphaitApi } from '../api/types'
+import type { GraphaitApi, GenerateOutput } from '../api/types'
 import { createGraphStore } from './graphStore'
 import type { GraphNode } from '../domain/node'
 import toolLoan from '../domain/fixtures/tool-loan.json'
@@ -185,17 +185,16 @@ function controllableApi(): {
   resolve: (output: string) => void
   reject: (message: string) => void
 } {
-  let settle: { resolve: (v: { output: string }) => void; reject: (e: Error) => void } | undefined
-  const generate = vi.fn(
-    () =>
-      new Promise<{ output: string }>((resolve, reject) => {
-        settle = { resolve, reject }
-      })
-  )
+  let settle: ReturnType<typeof Promise.withResolvers<GenerateOutput>> | undefined
+  const generate = vi.fn(() => {
+    settle = Promise.withResolvers<GenerateOutput>()
+    return settle.promise
+  })
   return {
     api: { generate, createArtifact: async () => ({ output: '' }) },
     generate,
-    resolve: (output) => settle?.resolve({ output }),
+    resolve: (output) =>
+      settle?.resolve({ output, checkpoint: { agent: 'codex', threadId: 'test', turnId: 'turn' } }),
     reject: (message) => settle?.reject(new Error(message))
   }
 }
@@ -357,6 +356,7 @@ it('合流ノードの設計文書は対象を含む履歴から一度だけ作�
   store.getState().flip(4)
   expect(createArtifact).toHaveBeenCalledTimes(1)
   expect(createArtifact).toHaveBeenCalledWith({
+    targetId: 4,
     sourceIds: [4],
     context: nodes.map(({ id, parents, instruction, output }) => ({
       id,

@@ -1,9 +1,15 @@
-import { forkSession, getSessionMessages, query } from '@anthropic-ai/claude-agent-sdk'
+import { getSessionMessages, query } from '@anthropic-ai/claude-agent-sdk'
 import type { Options } from '@anthropic-ai/claude-agent-sdk'
 import type { ArtifactInput } from '../renderer/src/api/types'
 import type { AgentCheckpoint } from '../renderer/src/domain/node'
 import { claudeExecutable } from './cliPath'
-import { documentPrompt, planContinuation, type GenerationAgent } from './generation'
+import {
+  documentPrompt,
+  planContinuation,
+  type GenerationAgent,
+  type ReadTools,
+  type AgentAnswer
+} from './generation'
 
 const busy = new Set<string>()
 
@@ -11,8 +17,9 @@ async function run(
   input: ArtifactInput,
   instruction: string,
   document: boolean,
-  cancel?: AbortSignal
-): Promise<{ output: string; checkpoint: AgentCheckpoint }> {
+  cancel?: AbortSignal,
+  readTools?: ReadTools
+): Promise<AgentAnswer> {
   if (!instruction.trim()) throw new Error('指示を入力してください。')
   const { checkpoint, extra } = planContinuation(input, 'claude')
   const parent = checkpoint?.agent === 'claude' ? checkpoint : undefined
@@ -23,22 +30,19 @@ async function run(
   const abort = (): void => abortController.abort()
   signal.addEventListener('abort', abort, { once: true })
   try {
-    let resume: string | undefined
+    let fork = false
     if (parent) {
       const history = await getSessionMessages(parent.sessionId)
       if (!history.some((message) => message.uuid === parent.messageId))
         throw new Error('指定した Claude の回答がセッションに見つかりません。')
-      resume =
-        claim && history.at(-1)?.uuid === parent.messageId
-          ? parent.sessionId
-          : (await forkSession(parent.sessionId, { upToMessageId: parent.messageId })).sessionId
+      fork = !claim || history.at(-1)?.uuid !== parent.messageId
     }
 
     const records = extra.map((item) => {
       if ('mention' in item) return item
       const { checkpoint, ...turn } = item
-      const tools = checkpoint?.agent === 'claude' && checkpoint.toolHistory
-      return tools ? { ...turn, tools } : turn
+      const tools = checkpoint?.agent === 'claude' ? readTools?.(item.id) : undefined
+      return tools?.length ? { ...turn, tools } : turn
     })
     const prompt = records.length
       ? '参照する会話履歴（mention は明示的な再言及）：\n' +
@@ -48,7 +52,8 @@ async function run(
       : instruction
     signal.throwIfAborted()
     const options: Options = {
-      resume,
+      resume: parent?.sessionId,
+      ...(fork && parent ? { forkSession: true, resumeSessionAt: parent.messageId } : {}),
       abortController,
       permissionMode: 'dontAsk',
       ...(document ? { tools: [], strictMcpConfig: true, mcpServers: {} } : {}),
@@ -82,10 +87,13 @@ async function run(
         const checkpoint: AgentCheckpoint = {
           agent: 'claude',
           sessionId: msg.session_id,
-          messageId,
-          ...(toolHistory.length ? { toolHistory } : {})
+          messageId
         }
-        return { output: msg.result, checkpoint }
+        return {
+          output: msg.result,
+          checkpoint,
+          ...(toolHistory.length ? { tools: toolHistory } : {})
+        }
       }
       throw new Error('Claude Code が回答を返す前に終了しました。')
     } finally {
@@ -98,9 +106,9 @@ async function run(
 }
 
 export const claudeAgent: GenerationAgent = {
-  generate: (input, signal) => run(input, input.instruction, false, signal),
-  async createArtifact(input, signal) {
-    const { output } = await run(input, documentPrompt, true, signal)
+  generate: (input, signal, readTools) => run(input, input.instruction, false, signal, readTools),
+  async createArtifact(input, signal, readTools) {
+    const { output } = await run(input, documentPrompt, true, signal, readTools)
     return { output }
   }
 }
