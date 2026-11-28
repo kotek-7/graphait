@@ -1,0 +1,3 @@
+interface:
+  display_name: "High-Density Software"
+  short_description: "OSSの実践調査と再帰的なレビュー・実装で、意味に沿った機能密度と操作密度を高める"
