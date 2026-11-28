@@ -52,7 +52,7 @@ export function AgentSettings(): React.JSX.Element {
         className="fixed inset-auto top-12 right-4 m-0 w-64 max-w-[calc(100vw-2rem)] p-4 text-sm"
       >
         <label className="flex items-center justify-between gap-3">
-          生成エージェント
+          エージェント
           <select
             autoFocus
             className={`${fieldClass} shadow-inner`}
@@ -67,13 +67,14 @@ export function AgentSettings(): React.JSX.Element {
         </label>
         {settings?.forced ? (
           <p className="mt-2 text-xs text-ink-muted">
-            環境変数で {names[settings.active]} を使用中
+            起動時の指定により、{names[settings.active]} を使用しています。
           </p>
         ) : (
           settings &&
           settings.active !== settings.preferred && (
             <p role="status" className="mt-2 text-xs text-ink-muted">
-              この Space は {names[settings.active]} を使用中です。変更は次回起動時に反映されます。
+              この Space では {names[settings.active]} を使います。次回の起動から{' '}
+              {names[settings.preferred]} に切り替わります。
             </p>
           )
         )}
