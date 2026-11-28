@@ -1,21 +1,3 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Graphait · 会話グラフ</title><link rel="stylesheet" href="/style.css"></head><body>
-<header><b><i>⌘</i> Graphait</b><span class="divider">/</span><div class="space-switcher"><button id="space-button" popovertarget="spaces" aria-label="Space を切り替える"><span id="space-name">会話グラフ</span><span aria-hidden="true">⌄</span></button>
-<div id="spaces" popover><nav id="space-list" aria-label="Space 一覧"></nav><form id="new-space"><input name="name" aria-label="プロジェクト名" placeholder="プロジェクト名" maxlength="80" required><button aria-label="Space を作成" title="Space を作成">＋</button></form></div></div><button id="add">＋ ノードを追加</button></header>
-<main id="field" aria-label="会話グラフ"><div id="world"><svg id="wires"></svg><div id="cards"></div></div></main>
-<footer><button id="guide-button" popovertarget="guide">操作ガイド</button><dl id="guide" popover>
-<dt><label for="navigation-device">入力機器</label></dt><dd><select id="navigation-device"><option value="auto">自動</option><option value="mouse">マウス</option><option value="trackpad">トラックパッド</option></select></dd>
-<dt>グラフを見渡す</dt><dd>ホイールでズーム、中ドラッグで移動。Ctrl＋ホイールで左右、Shift＋ホイールで上下に移動します。Ctrl＋中ドラッグで連続ズーム、Shift＋B で囲んだ範囲を拡大します。Home で全体、テンキーの . で選択範囲を表示します。トラックパッド設定では二本指スクロールで移動、ピンチでズームします。</dd>
-<dt>ノードを選ぶ</dt><dd>背景をドラッグしてノードをまとめて選べます。Shift キーを押しながらクリックすると、選択に追加できます。</dd>
-<dt>範囲やつながりで選ぶ</dt><dd>B で矩形、C で円、Ctrl＋Alt＋左ドラッグで投げ縄選択。L は親、Shift＋L は子を一段ずつ追加します。A はすべて選択、Alt＋A は解除、Ctrl＋I は反転です。</dd>
-<dt>配置を整える</dt><dd>G で移動、R で回転、S で間隔を拡縮します。移動・拡縮中は X・Y で方向を固定できます。距離・角度・倍率は数字でも指定できます。左クリックか Enter で確定、右クリックか Esc で取り消します。Shift＋Tab で移動時のグリッド吸着を切り替えます。</dd>
-<dt>ノードを整理する</dt><dd>左右の縁をドラッグすると幅が変わります。F で選択したノードをフレームにまとめ、Alt＋P で外します。右クリックか F3 で操作を検索できます。</dd>
-<dt>編集する</dt><dd>Shift＋A で追加、Shift＋D で複製、Ctrl＋C・Ctrl＋V でコピーと貼り付け、H で縮小表示。Delete で削除します。ほかの回答が参照するノードは残ります。Ctrl＋F で検索、Ctrl＋Z で元に戻し、Ctrl＋Shift＋Z でやり直せます。</dd>
-<dt>配線を外す</dt><dd>Ctrl＋右ドラッグで下書きにつながる線を横切ります。ボタンを離すまで Esc で取り消せます。</dd>
-<dt>回答から分岐する</dt><dd>回答の下に次の指示を書き、Enter キーで送信します。先に下書きを置くには、ノード下端の丸を空いている場所へドラッグします。</dd>
-<dt>複数の回答を引き継ぐ</dt><dd>次の指示の横にある選択ボタンを押し、引き継ぐ回答を選んで ✓ で確定します。指示が空なら下書きができます。</dd>
-<dt>下書きに回答をつなぐ</dt><dd>使いたい回答の下端の丸を、下書きにドラッグします。複数の回答と下書きを選んで J を押すと、一度に接続できます。</dd>
-</dl><div><button id="minus" aria-label="縮小">−</button><output id="scale"></output><button id="plus" aria-label="拡大">＋</button><button id="fit">グラフ全体を表示</button></div></footer>
-<script id="tool-loan-demo" type="application/json">
 [
   {
     "id": 1,
@@ -61,5 +43,3 @@
     "y": 0
   }
 ]
-</script>
-<script type="module" src="/app.js"></script></body></html>
