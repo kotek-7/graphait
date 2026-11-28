@@ -12,9 +12,11 @@ if(new URLSearchParams(location.search).get('history')==='1') {
 }
 const spacePrefix='graphait.space.name.';
 const defaultSpace='default';
+const demoSpace='tool-loan-demo';
 const historySpace=historyGraph?'history.'+historyGraph.id:null;
 function registerSpace(id,name) {localStorage.setItem(spacePrefix+id,name);}
 if(!localStorage.getItem(spacePrefix+defaultSpace)) registerSpace(defaultSpace,'会話グラフ');
+if(!localStorage.getItem(spacePrefix+demoSpace)) registerSpace(demoSpace,'ロボ研の工具貸出');
 if(historySpace) registerSpace(historySpace,historyGraph.title);
 const requestedSpace=new URLSearchParams(location.hash.slice(1)).get('space');
 const spaceId=historySpace || (requestedSpace && localStorage.getItem(spacePrefix+requestedSpace)?requestedSpace:defaultSpace);
@@ -83,8 +85,12 @@ if(!Array.isArray(nodes)) {
 }
 if (!Array.isArray(nodes)) {
   try { nodes=JSON.parse(localStorage.getItem(previousKey)); } catch {}
-  if(!Array.isArray(nodes)||!nodes.length) nodes=historyGraph?.nodes??(spaceId===defaultSpace?samples:
-    [{id:1,x:0,y:0,parents:[],instruction:'',output:''}]);
+  if(!Array.isArray(nodes)||!nodes.length) {
+    if(historyGraph) nodes=historyGraph.nodes;
+    else if(spaceId===demoSpace) nodes=JSON.parse(document.getElementById(demoSpace).textContent);
+    else if(spaceId===defaultSpace) nodes=samples;
+    else nodes=[{id:1,x:0,y:0,parents:[],instruction:'',output:''}];
+  }
   needsLayout=true;
 }
 const byId = id => nodes.find(node => node.id === id);
