@@ -1,3 +1,4 @@
+import { ActivityLog } from './ActivityLog'
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { useViewportStore } from '@xyflow/react'
 import { CARD_WIDTH } from '../domain/layout'
@@ -70,6 +71,7 @@ export function EnlargedView(): React.JSX.Element {
               <DocumentContent node={node} />
             ) : (
               <>
+                <ActivityLog id={node.id} />
                 {node.snapshot ? (
                   <ShipContent key={node.id} node={node} expanded />
                 ) : node.file ? (

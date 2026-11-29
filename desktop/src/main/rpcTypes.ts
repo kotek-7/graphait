@@ -33,7 +33,27 @@ export interface Methods {
   'turn/interrupt': [TurnInterruptParams, TurnInterruptResponse]
 }
 
+export const deltaMethods = [
+  'item/commandExecution/outputDelta',
+  'item/plan/delta',
+  'item/reasoning/summaryTextDelta',
+  'item/fileChange/outputDelta'
+] as const
+type ItemRef = Omit<AgentMessageDeltaNotification, 'delta'>
 export type TurnNotification =
+  | {
+      method: (typeof deltaMethods)[number]
+      params: AgentMessageDeltaNotification & { summaryIndex?: number }
+    }
+  | { method: 'item/mcpToolCall/progress'; params: ItemRef & { message: string } }
+  | {
+      method: 'item/fileChange/patchUpdated'
+      params: ItemRef & { changes: import('graphait-codex/v2/FileUpdateChange').FileUpdateChange[] }
+    }
+  | {
+      method: 'turn/plan/updated'
+      params: Omit<ItemRef, 'itemId'> & { plan: { step: string; status: string }[] }
+    }
   | { method: 'item/agentMessage/delta'; params: AgentMessageDeltaNotification }
   | { method: 'item/started'; params: ItemStartedNotification }
   | { method: 'item/completed'; params: ItemCompletedNotification }

@@ -51,6 +51,10 @@ require('node:readline').createInterface({ input:process.stdin }).on('line', lin
       const delta = (itemId, delta, extra={}) => notify('item/agentMessage/delta', {itemId,delta,...extra})
       start('progress','commentary')
       delta('progress','status')
+      notify('item/started',{item:{type:'commandExecution',id:'cmd',command:'git status'}})
+      notify('item/commandExecution/outputDelta',{itemId:'cmd',delta:'live output'})
+      notify('item/commandExecution/outputDelta',{itemId:'cmd',delta:'foreign',turnId:'other'})
+      notify('item/completed',{item:{type:'commandExecution',id:'cmd',command:'git status',exitCode:1,status:'failed',aggregatedOutput:'live output'}})
       start('answer','final_answer')
       delta('answer','foreign', {threadId:'another'})
       delta('answer','foreign', {turnId:'another'})
@@ -147,7 +151,7 @@ it('開始応答を待つ間に中断しても、遅れて届いたターンだ�
   }
 })
 
-it('対象ターンの回答本文だけを順に通知し、完了イベントの本文を返す', async () => {
+it('回答と実行ログを分けて配信し、別ターンの通知を除く', async () => {
   const preview = vi.fn()
   const result = await runCodex(
     { context: [], instruction: 'stream' },
@@ -156,6 +160,21 @@ it('対象ターンの回答本文だけを順に通知し、完了イベント�
     undefined,
     preview
   )
-  expect(preview.mock.calls.flat()).toEqual(['', 'first', 'first chunk'])
+  expect(preview.mock.lastCall).toEqual([
+    'first chunk',
+    [
+      { id: 'progress', label: 'Codex', detail: 'statusstatus', status: 'running' },
+      { id: 'cmd', label: '$ git status · exit 1', detail: 'live output', status: 'failed' }
+    ]
+  ])
+  expect(
+    preview.mock.calls.some(([, log]) =>
+      log.some(
+        (entry: { status: string; detail: string }) =>
+          entry.status === 'running' && entry.detail === 'live output'
+      )
+    )
+  ).toBe(true)
+  expect(JSON.stringify(preview.mock.calls)).not.toContain('foreign')
   expect(result.output).toContain('"prompt":"stream"')
 })

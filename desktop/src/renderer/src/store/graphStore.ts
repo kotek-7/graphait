@@ -1,5 +1,5 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
-import type { GenerationContext, GraphaitApi } from '../api/types'
+import type { Activity, GenerationContext, GraphaitApi } from '../api/types'
 import { conversationPath, generationContext } from '../domain/conversation'
 import {
   addParent,
@@ -30,10 +30,12 @@ export interface GraphState {
   // 入力中の次の指示。ノードごとに持ち、送信か合流の確定で空にする。
   followUps: Record<NodeId, string>
   // 回答を生成中のノード。保存しない。
+  answerActivity: Record<NodeId, Activity[]>
   answerPreviews: Record<NodeId, string>
   pending: NodeId[]
   // 生成に失敗したノードの、利用者に見せる message。次に生成を始めるときに消す。
   errors: Record<NodeId, string>
+  documentActivity: Record<NodeId, Activity[]>
   documentPreviews: Record<NodeId, string>
   pendingDocuments: NodeId[]
   ship: (id: NodeId, fromDocument?: boolean) => void
@@ -136,6 +138,7 @@ export function createGraphStore(
     traced: null,
     enlarged: null,
     followUps: {},
+    answerActivity: {},
     answerPreviews: {},
     pending: [],
     errors: {},
@@ -144,6 +147,7 @@ export function createGraphStore(
     revealDocument: null,
     readingDocument: false,
 
+    documentActivity: {},
     documentPreviews: {},
     pendingDocuments: [],
     ship: (parentId, fromDocument = false) => {
@@ -165,7 +169,12 @@ export function createGraphStore(
       set((state) => ({ pending: [...state.pending, id], errors: without(state.errors, id) }))
       try {
         if (!graphaitApi.ship) throw new Error('Ship を利用できません。')
-        const result = await graphaitApi.ship(id)
+        const result = await graphaitApi.ship(id, (text, activity = []) =>
+          set((state) => ({
+            answerActivity: { ...state.answerActivity, [id]: activity },
+            answerPreviews: { ...state.answerPreviews, [id]: text }
+          }))
+        )
         set((state) => ({
           nodes: state.nodes.map((n) =>
             n.id === id ? { ...n, output: result.output, snapshot: result.snapshot } : n
@@ -180,7 +189,11 @@ export function createGraphStore(
           }
         }))
       } finally {
-        set((state) => ({ pending: state.pending.filter((p) => p !== id) }))
+        set((state) => ({
+          answerActivity: without(state.answerActivity, id),
+          answerPreviews: without(state.answerPreviews, id),
+          pending: state.pending.filter((p) => p !== id)
+        }))
       }
     },
     generateDocument: async (id) => {
@@ -201,8 +214,11 @@ export function createGraphStore(
             sourceIds: [id],
             context: withCheckpoints(context, nodes)
           },
-          (text) =>
-            set((state) => ({ documentPreviews: { ...state.documentPreviews, [id]: text } }))
+          (text, activity = []) =>
+            set((state) => ({
+              documentActivity: { ...state.documentActivity, [id]: activity },
+              documentPreviews: { ...state.documentPreviews, [id]: text }
+            }))
         )
         set((state) => ({
           nodes: state.nodes.map((candidate) =>
@@ -220,6 +236,7 @@ export function createGraphStore(
         }))
       } finally {
         set((state) => ({
+          documentActivity: without(state.documentActivity, id),
           documentPreviews: without(state.documentPreviews, id),
           pendingDocuments: state.pendingDocuments.filter((key) => key !== id)
         }))
@@ -264,7 +281,11 @@ export function createGraphStore(
             sourceIds: node.parents,
             context: withCheckpoints(generationContext(sources, lookup), nodes)
           },
-          (text) => set((state) => ({ answerPreviews: { ...state.answerPreviews, [id]: text } }))
+          (text, activity = []) =>
+            set((state) => ({
+              answerActivity: { ...state.answerActivity, [id]: activity },
+              answerPreviews: { ...state.answerPreviews, [id]: text }
+            }))
         )
         set((state) => ({
           nodes: state.nodes.map((candidate) =>
@@ -276,6 +297,7 @@ export function createGraphStore(
         set((state) => ({ errors: { ...state.errors, [id]: message } }))
       } finally {
         set((state) => ({
+          answerActivity: without(state.answerActivity, id),
           answerPreviews: without(state.answerPreviews, id),
           pending: state.pending.filter((pendingId) => pendingId !== id)
         }))

@@ -19,6 +19,7 @@ import type { GraphNode, ShipSnapshot } from '../renderer/src/domain/node'
 import type { GenerationAgent } from './generation'
 import type { SpaceDatabase } from './spaces'
 import type { AgentName } from '../preload/settings'
+import type { PreviewListener } from '../renderer/src/api/types'
 type Handle = <T extends unknown[]>(channel: string, fn: (...args: T) => unknown) => void
 
 export type WithAgent = <T>(
@@ -32,7 +33,7 @@ export function registerShip(
   database: () => SpaceDatabase,
   withAgent: WithAgent,
   shutdown: AbortSignal
-): void {
+): (space: string, target: number, onPreview?: PreviewListener) => Promise<GraphNode> {
   function snapshot(id: string, target: number): ShipSnapshot {
     const result = database().node(id, target).snapshot
     if (!result) throw new Error('実装が見つかりません。')
@@ -92,7 +93,8 @@ export function registerShip(
     space: string,
     target: number,
     agentName: AgentName,
-    agent: GenerationAgent
+    agent: GenerationAgent,
+    onPreview?: PreviewListener
   ): Promise<GraphNode> {
     const draft = database().node(space, target)
     if (!draft.shipStep || draft.parents.length !== 1)
@@ -106,8 +108,11 @@ export function registerShip(
     }))
     const signal = AbortSignal.any([shutdown, AbortSignal.timeout(900_000)])
     if (draft.shipStep === 'design') {
-      const design = await agent.createArtifact({ sourceIds: [parent.id], context }, signal, (id) =>
-        database().readTools(space, id)
+      const design = await agent.createArtifact(
+        { sourceIds: [parent.id], context },
+        signal,
+        (id) => database().readTools(space, id),
+        onPreview
       )
       return database().saveShipStep(space, draft, design, agentName)
     }
@@ -126,11 +131,11 @@ export function registerShip(
       const start = await inputFor(space, parent, attached)
       if (!(await supportsShipShell())) {
         return shipSnapshot(snapshots, start, (cwd) =>
-          generateShipFiles(cwd, design, (prompt) => agent.composeFiles(prompt, signal))
+          generateShipFiles(cwd, design, (prompt) => agent.composeFiles(prompt, signal, onPreview))
         )
       }
       return shipSnapshot(snapshots, start, (cwd) =>
-        agent.implement(shipPrompt + '\n\n設計書：\n' + design, cwd, signal)
+        agent.implement(shipPrompt + '\n\n設計書：\n' + design, cwd, signal, onPreview)
       )
     }
     const result = await implement()
@@ -148,14 +153,14 @@ export function registerShip(
       throw error
     }
   }
-  handle('ship:run', (space: string, target: number) => {
+  return (space, target, onPreview) => {
     const key = JSON.stringify([space, target])
     const running = shipping.get(key)
     if (running) return running
-    const promise = withAgent(space, (name, agent) => runShip(space, target, name, agent)).finally(
-      () => shipping.delete(key)
-    )
+    const promise = withAgent(space, (name, agent) =>
+      runShip(space, target, name, agent, onPreview)
+    ).finally(() => shipping.delete(key))
     shipping.set(key, promise)
     return promise
-  })
+  }
 }

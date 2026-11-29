@@ -22,7 +22,13 @@ export interface ArtifactOutput {
   output: string
 }
 
-export type PreviewListener = (text: string) => void
+export interface Activity {
+  id: string
+  label: string
+  detail: string
+  status: 'running' | 'done' | 'failed'
+}
+export type PreviewListener = (text: string, activity?: Activity[]) => void
 
 export type AnswerRequest = GenerateInput & { targetId: NodeId }
 export type DocumentRequest = ArtifactInput & { targetId: NodeId }
@@ -36,7 +42,10 @@ export interface TextGenerationApi {
 // 画面からバックエンドへ頼む窓口。Space に選んだエージェントを preload 経由で呼ぶ。
 // 失敗したときは、利用者に見せてよい日本語の message を持つ Error で reject する。
 export interface GraphaitApi {
-  ship?: (target: number) => Promise<import('../domain/node').GraphNode>
+  ship?: (
+    target: number,
+    onPreview?: PreviewListener
+  ) => Promise<import('../domain/node').GraphNode>
   generate: (input: AnswerRequest, onPreview?: PreviewListener) => Promise<GenerateOutput>
   createArtifact: (input: DocumentRequest, onPreview?: PreviewListener) => Promise<ArtifactOutput>
 }

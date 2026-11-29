@@ -1,3 +1,4 @@
+import { ActivityLog } from './ActivityLog'
 import { conversationPath } from '../domain/conversation'
 import type { GraphNode, NodeId } from '../domain/node'
 import { useGraphStore, useSpace } from '../persistence'
@@ -81,6 +82,7 @@ export function DocumentContent({
   }
   return (
     <div className="flex flex-col gap-2">
+      {busy && <ActivityLog id={node.id} document compact={preview} />}
       {article &&
         (preview ? (
           <ReadingPreview

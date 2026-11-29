@@ -1,3 +1,5 @@
+import { CodexActivity } from './codexActivity'
+import { deltaMethods } from './rpcTypes'
 import { EventEmitter, on } from 'node:events'
 import { cliPath } from './cliPath'
 import { createInterface } from 'node:readline'
@@ -53,6 +55,10 @@ export class AppServer {
       } else if (message.id !== undefined) {
         this.pending.get(Number(message.id))?.(message)
       } else if (
+        deltaMethods.some((method) => method === message.method) ||
+        message.method === 'turn/plan/updated' ||
+        message.method === 'item/mcpToolCall/progress' ||
+        message.method === 'item/fileChange/patchUpdated' ||
         message.method === 'item/started' ||
         message.method === 'item/agentMessage/delta' ||
         message.method === 'item/completed' ||
@@ -168,15 +174,18 @@ export class AppServer {
       let output = ''
       let itemId: string | undefined
       let preview = ''
+      const activity = new CodexActivity()
+      const publish = (): void => onPreview?.(preview, activity.entries())
       for await (const [message] of notifications) {
         if (message.params.threadId !== threadId) continue
         if ('turnId' in message.params && message.params.turnId !== turnId) continue
+        if (onPreview && activity.update(message)) publish()
         if (onPreview && message.method === 'item/started') {
           const item = message.params.item
           if (item.type === 'agentMessage' && item.phase !== 'commentary') {
             itemId = item.id
             preview = item.text
-            onPreview(preview)
+            publish()
           }
         }
         if (
@@ -185,7 +194,7 @@ export class AppServer {
           message.params.itemId === itemId
         ) {
           preview += message.params.delta
-          onPreview(preview)
+          publish()
         }
         if (
           message.method === 'item/completed' &&
