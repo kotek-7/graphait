@@ -479,3 +479,53 @@ it('取り込んだファイルをドロップ位置に置き、サムネイル�
   expect(turn).toMatchObject({ id: 1, source: 'file' })
   expect(JSON.parse(turn.output)).toEqual({ file: 'notes.txt', path: file.path, text: 'memo' })
 })
+
+describe('graphStore の丸（出力ソケット）からのドラッグ', () => {
+  it('空白に落とすと、その位置に、新しい下書きの子ができる', () => {
+    const store = createGraphStore(demo())
+    const result = store.getState().dropWire(4, null, { x: 123, y: 456 })
+    expect(result?.kind).toBe('new')
+    expect(store.getState().nodes.find((n) => n.id === result?.id)).toMatchObject({
+      parents: [4],
+      instruction: '',
+      output: '',
+      x: 123,
+      y: 456
+    })
+    expect(store.getState().pendingReveal).toBe(result?.id)
+  })
+
+  it('別の回答に落とすと、二つを参照元にした下書きができる（合流）', () => {
+    const store = createGraphStore(demo())
+    const result = store.getState().dropWire(2, 3, { x: 0, y: 0 })
+    expect(result?.kind).toBe('merge')
+    expect(store.getState().nodes.find((n) => n.id === result?.id)?.parents).toEqual([2, 3])
+  })
+
+  it('下書きに落とすと、その下書きの参照元に加わる。ノードは増えない', () => {
+    const store = createGraphStore(demo())
+    const draft = store.getState().branch([1], '')
+    const count = store.getState().nodes.length
+    const result = store.getState().dropWire(4, draft, { x: 0, y: 0 })
+    expect(result).toEqual({ kind: 'connect', id: draft })
+    expect(store.getState().nodes).toHaveLength(count)
+    expect(store.getState().nodes.find((n) => n.id === draft)?.parents).toEqual([1, 4])
+  })
+
+  it('落とせない場所では、何も変わらず null を返す', () => {
+    const store = createGraphStore(demo())
+    const before = store.getState().nodes
+    expect(store.getState().dropWire(4, 4, { x: 0, y: 0 })).toBeNull()
+    expect(store.getState().nodes).toBe(before)
+  })
+
+  it('生成中の下書きには落とせない', () => {
+    const store = createGraphStore(demo(), {
+      generate: () => new Promise(() => {}),
+      createArtifact: async () => ({ output: '' })
+    })
+    const draft = store.getState().send([1], '質問')
+    expect(store.getState().pending).toContain(draft)
+    expect(store.getState().dropWire(4, draft, { x: 0, y: 0 })).toBeNull()
+  })
+})

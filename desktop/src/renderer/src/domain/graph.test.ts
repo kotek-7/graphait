@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { appendBranch, branchPosition } from './graph'
+import { addParent, appendBranch, branchPosition, wireDrop } from './graph'
 import type { GraphNode } from './node'
 
 const node = (
@@ -95,5 +95,79 @@ describe('appendBranch', () => {
     expect(() => appendBranch([node(1, 0, 0)], [], 'x', options)).toThrow(
       '参照元の回答を選んでください。'
     )
+  })
+})
+
+describe('appendBranch の位置の指定', () => {
+  it('位置を指定すると、その位置に置く', () => {
+    const { created } = appendBranch([node(1, 0, 0)], [1], '', options, { x: 321, y: 654 })
+    expect(created).toMatchObject({ x: 321, y: 654, parents: [1] })
+  })
+
+  it('位置を指定しても、親は回答済みでなければならない', () => {
+    expect(() => appendBranch([node(1, 0, 0, [], '')], [1], '', options, { x: 0, y: 0 })).toThrow(
+      '参照先の回答が見つかりません。'
+    )
+  })
+})
+
+describe('addParent', () => {
+  const draft = node(3, 0, 300, [1], '')
+
+  it('下書きの参照元に、回答済みのノードを加える。元の配列は書き換えない', () => {
+    const nodes = [node(1, 0, 0), node(2, 200, 0), draft]
+    const next = addParent(nodes, 3, 2)
+    expect(next.find((n) => n.id === 3)?.parents).toEqual([1, 2])
+    expect(nodes[2].parents).toEqual([1])
+  })
+
+  it('回答済みのノードにも、すでに参照しているノードにも加えられない', () => {
+    const nodes = [node(1, 0, 0), node(2, 200, 0), draft]
+    expect(() => addParent(nodes, 2, 1)).toThrow('下書きだけです')
+    expect(() => addParent(nodes, 3, 1)).toThrow('すでに接続')
+  })
+
+  it('参照元は、回答済みでなければならない', () => {
+    const nodes = [node(1, 0, 0), node(2, 200, 0, [], ''), draft]
+    expect(() => addParent(nodes, 3, 2)).toThrow('参照先の回答が見つかりません。')
+    expect(() => addParent(nodes, 3, 99)).toThrow('参照先の回答が見つかりません。')
+  })
+})
+
+describe('wireDrop', () => {
+  const nodes = [
+    node(1, 0, 0),
+    node(2, 300, 0),
+    node(3, 0, 300, [1], ''),
+    node(4, 300, 300, [], '')
+  ]
+  const idle = (): boolean => false
+
+  it('空白に落とすと、新しい下書き', () => {
+    expect(wireDrop(nodes, 1, null, idle)).toEqual({ kind: 'new' })
+  })
+
+  it('別の回答に落とすと、合流', () => {
+    expect(wireDrop(nodes, 1, 2, idle)).toEqual({ kind: 'merge', target: 2 })
+  })
+
+  it('下書きに落とすと、その下書きに接続する', () => {
+    expect(wireDrop(nodes, 1, 4, idle)).toEqual({ kind: 'connect', target: 4 })
+  })
+
+  it('自分自身には落とせない', () => {
+    expect(wireDrop(nodes, 1, 1, idle)).toBeNull()
+  })
+
+  it('すでに参照している下書きには落とせない', () => {
+    expect(wireDrop(nodes, 1, 3, idle)).toBeNull()
+  })
+
+  it('生成中の下書きには落とせない', () => {
+    expect(wireDrop(nodes, 1, 4, (id) => id === 4)).toBeNull()
+  })
+
+  it('存在しないノードには落とせない', () => {
+    expect(wireDrop(nodes, 1, 99, idle)).toBeNull()
   })
 })
