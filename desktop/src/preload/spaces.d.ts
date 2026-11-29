@@ -35,6 +35,7 @@ export interface SpacesApi {
   revealFile(path: string): Promise<void>
   list(): Promise<{ spaces: Space[]; selected: string }>
   create(name: string): Promise<Space>
+  rename(id: string, name: string): Promise<Space>
   select(id: string): Promise<void>
   load(id: string): Promise<{ nodes: GraphNode[]; needsLayout: boolean }>
   apply(id: string, changes: Change[]): Promise<void>

@@ -558,3 +558,98 @@ it('Ship from a conversation creates a fresh design even with an attached docume
   })
   expect(store.getState().nodes[3].artifact).toEqual(nodes[3].artifact)
 })
+
+describe('graphStore の下書きの削除', () => {
+  it('回答のない下書きを削除し、選択・入力中の指示・エラーも片づける', () => {
+    const store = createGraphStore(demo())
+    const draft = store.getState().branch([4], '')
+    store.getState().select(draft, true)
+    store.getState().setFollowUp(draft, '入力中')
+    const removed = store.getState().deleteDrafts([draft])
+    expect(removed).toEqual([draft])
+    expect(store.getState().nodes.some((n) => n.id === draft)).toBe(false)
+    expect(store.getState().selection).toEqual([])
+    expect(store.getState().followUps[draft]).toBeUndefined()
+  })
+
+  it('回答済みのノードは削除しない。同時に選んだ下書きだけを削除する', () => {
+    const store = createGraphStore(demo())
+    const draft = store.getState().branch([4], '')
+    const removed = store.getState().deleteDrafts([2, draft])
+    expect(removed).toEqual([draft])
+    expect(store.getState().nodes.some((n) => n.id === 2)).toBe(true)
+  })
+
+  it('削除できるものがなければ、状態を作り直さない', () => {
+    const store = createGraphStore(demo())
+    const before = store.getState().nodes
+    expect(store.getState().deleteDrafts([1, 2, 99])).toEqual([])
+    expect(store.getState().nodes).toBe(before)
+  })
+
+  it('生成中の下書きは削除しない', () => {
+    const store = createGraphStore(demo(), {
+      generate: () => new Promise(() => {}),
+      createArtifact: async () => ({ output: '' })
+    })
+    const draft = store.getState().send([4], '質問')
+    expect(store.getState().deleteDrafts([draft])).toEqual([])
+    expect(store.getState().nodes.some((n) => n.id === draft)).toBe(true)
+  })
+})
+
+describe('graphStore のつなぎ（線）を切る', () => {
+  const withDraft = (): { store: ReturnType<typeof createGraphStore>; draft: number } => {
+    const store = createGraphStore(demo())
+    const draft = store.getState().dropWire(4, null, { x: 0, y: 0 })!.id
+    store.getState().connect(2, draft)
+    return { store, draft }
+  }
+
+  it('下書きに入る線を切り、選択を外す', () => {
+    const { store, draft } = withDraft()
+    store.getState().selectEdge({ source: 2, target: draft })
+    store.getState().cutWire(2, draft)
+    expect(store.getState().nodes.find((n) => n.id === draft)?.parents).toEqual([4])
+    expect(store.getState().selectedEdge).toBeNull()
+  })
+
+  it('回答済みのノードに入る線は、選べず、切れない', () => {
+    const store = createGraphStore(demo())
+    store.getState().selectEdge({ source: 2, target: 4 })
+    expect(store.getState().selectedEdge).toBeNull()
+    const before = store.getState().nodes
+    store.getState().cutWire(2, 4)
+    expect(store.getState().nodes).toBe(before)
+  })
+
+  it('線を選ぶとノードの選択が外れ、ノードを選ぶと線の選択が外れる', () => {
+    const { store, draft } = withDraft()
+    store.getState().select(1, true)
+    store.getState().selectEdge({ source: 4, target: draft })
+    expect(store.getState().selection).toEqual([])
+    expect(store.getState().selectedEdge).toEqual({ source: 4, target: draft })
+    store.getState().select(1, true)
+    expect(store.getState().selectedEdge).toBeNull()
+  })
+
+  it('clearSelection と focusNode は、線の選択も外す', () => {
+    const { store, draft } = withDraft()
+    store.getState().selectEdge({ source: 4, target: draft })
+    store.getState().clearSelection()
+    expect(store.getState().selectedEdge).toBeNull()
+    store.getState().selectEdge({ source: 4, target: draft })
+    store.getState().focusNode(1)
+    expect(store.getState().selectedEdge).toBeNull()
+  })
+
+  it('生成中の下書きに入る線は、選べない', () => {
+    const store = createGraphStore(demo(), {
+      generate: () => new Promise(() => {}),
+      createArtifact: async () => ({ output: '' })
+    })
+    const draft = store.getState().send([4], '質問')
+    store.getState().selectEdge({ source: 4, target: draft })
+    expect(store.getState().selectedEdge).toBeNull()
+  })
+})

@@ -2,9 +2,11 @@
 const glyphs = {
   ship: 'M3 11 21 3l-7 18-3-8-8-2zm8 2L21 3',
   chevronDown: 'M6 9l6 6 6-6',
+  edit: 'M4 16L16 4l4 4L8 20l-5 1zM14 6l4 4',
   settings:
     'M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
   check: 'M4 12l5 5L20 6',
+  trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6',
   cancel: 'M6 6l12 12M18 6L6 18',
   links: 'M4 5h3c5 0 4 7 9 7h4M4 19h3c5 0 4-7 9-7',
   pickSources: 'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5M8 12h8m-4-4v8',

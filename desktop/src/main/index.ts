@@ -95,6 +95,7 @@ app.whenReady().then(async () => {
   })
   handle('spaces:list', () => db().list())
   handle('spaces:create', (name: string) => db().create(name))
+  handle('spaces:rename', (id: string, name: string) => db().rename(id, name))
   handle('spaces:select', (id: string) => db().select(id))
   handle('spaces:load', (id: string) => db().load(id))
   handle('spaces:apply', (...args: Parameters<SpaceDatabase['apply']>) => db().apply(...args))

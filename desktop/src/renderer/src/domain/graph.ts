@@ -97,3 +97,51 @@ export function wireDrop(
   if (target.shipStep || isBusy(target.id) || target.parents.includes(sourceId)) return null
   return { kind: 'connect', target: target.id }
 }
+
+// 回答のない下書きを削除する。回答済みのノードは、回答とその根拠を固定するので、削除できない。
+// 下書きは、ほかのノードの参照元にならない（参照元になれるのは回答済みだけ）ので、参照が残ることはない。
+export function removeDraft(nodes: GraphNode[], id: NodeId): GraphNode[] {
+  const node = nodes.find((candidate) => candidate.id === id)
+  if (!node) throw new Error('ノードが見つかりません。')
+  if (node.output) throw new Error('削除できるのは、回答のない下書きだけです。')
+  return nodes.filter((candidate) => candidate.id !== id)
+}
+
+// 回答のない下書きに入るつなぎ（線）を切る。回答済みのノードの参照元は、回答の根拠なので、切れない。
+export function cutWire(nodes: GraphNode[], sourceId: NodeId, targetId: NodeId): GraphNode[] {
+  const target = nodes.find((node) => node.id === targetId)
+  if (!target) throw new Error('ノードが見つかりません。')
+  if (target.shipStep) throw new Error('Ship の参照元は切れません。')
+  if (target.output) throw new Error('回答済みのノードの参照元は、切れません。')
+  if (!target.parents.includes(sourceId)) throw new Error('つながっていません。')
+  return nodes.map((node) =>
+    node.id === targetId ? { ...node, parents: node.parents.filter((id) => id !== sourceId) } : node
+  )
+}
+
+// 回答のない下書きで、生成中でなければ、削除できる。
+export function canDeleteDraft(
+  nodes: GraphNode[],
+  id: NodeId,
+  isBusy: (id: NodeId) => boolean
+): boolean {
+  const node = nodes.find((candidate) => candidate.id === id)
+  return Boolean(node && !node.output && !isBusy(id))
+}
+
+// つなぎを切れるのは、生成中でない下書きに入る線だけ。
+export function canCutWire(
+  nodes: GraphNode[],
+  sourceId: NodeId,
+  targetId: NodeId,
+  isBusy: (id: NodeId) => boolean
+): boolean {
+  const target = nodes.find((node) => node.id === targetId)
+  return Boolean(
+    target &&
+    !target.shipStep &&
+    !target.output &&
+    !isBusy(targetId) &&
+    target.parents.includes(sourceId)
+  )
+}

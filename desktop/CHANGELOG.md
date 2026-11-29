@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.1](https://github.com/kotek-7/graphait/compare/v0.12.0...v0.12.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* パスのないファイルを取り込み失敗の理由を表示する ([#83](https://github.com/kotek-7/graphait/issues/83)) ([6ca3ded](https://github.com/kotek-7/graphait/commit/6ca3dedfa1334e9b90b9d5c771aa0d4104f7720f))
+
 ## [0.12.0](https://github.com/kotek-7/graphait/compare/v0.11.0...v0.12.0) (2026-11-29)
 
 

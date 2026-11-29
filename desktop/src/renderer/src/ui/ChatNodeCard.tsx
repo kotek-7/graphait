@@ -48,6 +48,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
   const toggleMergeSource = useGraphStore((state) => state.toggleMergeSource)
   const trace = useGraphStore((state) => state.trace)
   const enlarge = useGraphStore((state) => state.enlarge)
+  const deleteDrafts = useGraphStore((state) => state.deleteDrafts)
   const onRoute = useGraphStore((state) => state.documentRoute?.delays.has(chat.id))
   const picking = role !== 'none'
 
@@ -99,7 +100,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           <small className="ui-digits font-mono text-[11px] tracking-[0.08em] font-semibold text-ink-question tabular-nums">
             #{String(chat.id).padStart(2, '0')}
           </small>
-          {answer && (
+          {answer ? (
             <Tooltip label="全画面表示" placement="bottom">
               <button
                 type="button"
@@ -111,6 +112,19 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
                 <Icon name="expand" />
               </button>
             </Tooltip>
+          ) : (
+            !busy && (
+              <Tooltip label="削除（Delete）" placement="bottom">
+                <button
+                  type="button"
+                  aria-label="削除"
+                  className={`nodrag ml-auto ${ghostButtonClass}`}
+                  onClick={() => deleteDrafts([chat.id])}
+                >
+                  <Icon name="trash" />
+                </button>
+              </Tooltip>
+            )
           )}
         </header>
         <div className="flex flex-col gap-3 p-[13px]">

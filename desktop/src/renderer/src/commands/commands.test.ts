@@ -356,3 +356,56 @@ describe('キーの一覧（ガイド）', () => {
     expect(type(s, 'j', {}, 'guide')).toBe(false)
   })
 })
+
+describe('削除とつなぎを切る', () => {
+  it('x・Delete・Backspace で、選んだ下書きを削除する', () => {
+    for (const key of ['x', 'Delete', 'Backspace']) {
+      const s = setup()
+      const draft = s.graph.getState().branch([4], '')
+      s.graph.getState().select(draft, true)
+      type(s, key)
+      expect(s.graph.getState().nodes.some((n) => n.id === draft)).toBe(false)
+    }
+  })
+
+  it('回答済みのノードは、キーでは削除されない', () => {
+    const s = setup()
+    s.graph.getState().select(4, true)
+    type(s, 'Delete')
+    expect(s.graph.getState().nodes.some((n) => n.id === 4)).toBe(true)
+  })
+
+  it('何も選んでいなければ、削除のキーは何もしない', () => {
+    const s = setup()
+    expect(type(s, 'Delete')).toBe(false)
+  })
+
+  it('線を選んでいるときは、同じキーで線を切る（下書きは削除しない）', () => {
+    const s = setup()
+    const draft = s.graph.getState().dropWire(4, null, { x: 0, y: 0 })!.id
+    s.graph.getState().connect(2, draft)
+    s.graph.getState().selectEdge({ source: 2, target: draft })
+    type(s, 'Delete')
+    expect(s.graph.getState().nodes.find((n) => n.id === draft)?.parents).toEqual([4])
+    expect(s.graph.getState().selectedEdge).toBeNull()
+  })
+
+  it('合流の選択中は、削除のキーが効かない', () => {
+    const s = setup()
+    const draft = s.graph.getState().branch([4], '')
+    s.graph.getState().select(2, true)
+    type(s, 'm')
+    s.graph.getState().select(draft, true)
+    type(s, 'Delete')
+    expect(s.graph.getState().nodes.some((n) => n.id === draft)).toBe(true)
+  })
+
+  it('入力欄に文字を入力している間は、削除のキーを横取りしない', () => {
+    const s = setup()
+    const draft = s.graph.getState().branch([4], '')
+    s.graph.getState().select(draft, true)
+    s.editing.value = true
+    expect(type(s, 'x', {}, 'graph', true)).toBe(false)
+    expect(s.graph.getState().nodes.some((n) => n.id === draft)).toBe(true)
+  })
+})

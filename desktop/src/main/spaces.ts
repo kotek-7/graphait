@@ -123,6 +123,14 @@ export class SpaceDatabase {
     return this.transaction(() => this.insertEmptySpace(name.trim()))
   }
 
+  rename(id: string, name: string): Space {
+    const trimmed = name.trim()
+    if (!trimmed) throw new Error('Space 名を入力してください。')
+    const updated = this.db.prepare('UPDATE spaces SET name=? WHERE id=?').run(trimmed, id)
+    if (!updated.changes) throw new Error('Space が見つかりません。')
+    return { id, name: trimmed }
+  }
+
   select(id: string): void {
     this.space(id)
     this.db.prepare('INSERT OR REPLACE INTO active_space VALUES (1,?)').run(id)
