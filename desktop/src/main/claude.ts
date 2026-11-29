@@ -4,6 +4,7 @@ import type { ArtifactInput, PreviewListener } from '../renderer/src/api/types'
 import type { AgentCheckpoint } from '../renderer/src/domain/node'
 import { claudeExecutable } from './cliPath'
 import {
+  editPolicy,
   documentPrompt,
   planContinuation,
   type GenerationAgent,
@@ -16,17 +17,17 @@ const busy = new Set<string>()
 async function run(
   input: ArtifactInput,
   instruction: string,
-  document: boolean,
+  kind: 'answer' | 'document' | 'files' | 'implementation',
   cancel?: AbortSignal,
   readTools?: ReadTools,
   onPreview?: PreviewListener,
-  cwd?: string,
-  implementing = false
+  cwd?: string
 ): Promise<AgentAnswer> {
+  const implementing = kind === 'implementation'
   if (!instruction.trim()) throw new Error('指示を入力してください。')
   const { checkpoint, extra } = planContinuation(input, 'claude', cwd)
   const parent = checkpoint?.agent === 'claude' ? checkpoint : undefined
-  const claim = parent && !document && !extra.length && !busy.has(parent.sessionId)
+  const claim = parent && kind === 'answer' && !extra.length && !busy.has(parent.sessionId)
   if (claim) busy.add(parent.sessionId)
   const signal = AbortSignal.any([
     AbortSignal.timeout(implementing ? 900_000 : 150_000),
@@ -62,6 +63,16 @@ async function run(
       ...(fork && parent ? { forkSession: true, resumeSessionAt: parent.messageId } : {}),
       abortController,
       includePartialMessages: Boolean(onPreview),
+      ...(kind === 'answer' || kind === 'document'
+        ? {
+            systemPrompt: {
+              type: 'preset' as const,
+              preset: 'claude_code' as const,
+              append: editPolicy,
+              snapshot: false
+            }
+          }
+        : {}),
       permissionMode: 'dontAsk',
       ...(cwd ? { cwd } : {}),
       ...(implementing
@@ -71,7 +82,7 @@ async function run(
             sandbox: { enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false }
           }
         : {}),
-      ...(document ? { tools: [], strictMcpConfig: true, mcpServers: {} } : {}),
+      ...(kind === 'files' ? { tools: [], strictMcpConfig: true, mcpServers: {} } : {}),
       pathToClaudeCodeExecutable: await claudeExecutable()
     }
     signal.throwIfAborted()
@@ -138,14 +149,23 @@ async function run(
 }
 
 export const claudeAgent: GenerationAgent = {
-  composeFiles: async (prompt, signal) => (await run({ context: [] }, prompt, true, signal)).output,
+  composeFiles: async (prompt, signal) =>
+    (await run({ context: [] }, prompt, 'files', signal)).output,
   implement: async (instruction, cwd, signal) =>
-    (await run({ context: [] }, instruction, false, signal, undefined, undefined, cwd, true))
+    (await run({ context: [] }, instruction, 'implementation', signal, undefined, undefined, cwd))
       .output,
   generate: (input, signal, readTools, onPreview, cwd) =>
-    run(input, input.instruction, false, signal, readTools, onPreview, cwd),
+    run(input, input.instruction, 'answer', signal, readTools, onPreview, cwd),
   async createArtifact(input, signal, readTools, onPreview, cwd) {
-    const { output } = await run(input, documentPrompt, true, signal, readTools, onPreview, cwd)
+    const { output } = await run(
+      input,
+      documentPrompt,
+      'document',
+      signal,
+      readTools,
+      onPreview,
+      cwd
+    )
     return { output }
   }
 }

@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
+import { editPolicy } from './generation'
 import { claudeAgent } from './claude'
 
 const sdk = vi.hoisted(() => ({
@@ -55,6 +56,10 @@ it('同時に同じ親から二つ生成しても一方だけが元のセッシ�
       expect.not.objectContaining({ forkSession: true })
     ])
   )
+  for (const [request] of sdk.query.mock.calls) {
+    expect(request.options.tools).toBeUndefined()
+    expect(request.options.systemPrompt).toMatchObject({ append: editPolicy, snapshot: false })
+  }
   expect(first.checkpoint).toEqual({ agent: 'claude', sessionId: 'new', messageId: 'final' })
   expect(first.tools).toMatchObject([{ type: 'tool_use' }, { type: 'tool_result' }])
 })
@@ -102,9 +107,9 @@ it('文書を専用セッションで作り、失われた参照では開始し�
   expect(sdk.query.mock.calls[0][0].options).toMatchObject({
     resume: 's',
     forkSession: true,
-    resumeSessionAt: 'a',
-    tools: []
+    resumeSessionAt: 'a'
   })
+  expect(sdk.query.mock.calls[0][0].options.tools).toBeUndefined()
   sdk.getSessionMessages.mockResolvedValue([])
   await expect(
     claudeAgent.generate({ sourceIds: [1], context: [a], instruction: 'child' })

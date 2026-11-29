@@ -37,8 +37,12 @@ export interface GenerationAgent {
   ): Promise<ArtifactOutput>
 }
 
+export const editPolicy =
+  '成果物はこのノードに返す回答または設計文書です。調査や検証に必要なツールは使用できます。' +
+  '検証用のコードや出力は一時ディレクトリで扱い、プロジェクトには実装を適用しないでください。'
+
 export const documentPrompt =
-  '対象ノードまでの会話に基づき、日本語の設計文書を作成してください。目的・確定した仕様・未決事項を区別し、ツールを使わず本文のみを Markdown で返してください。'
+  '対象ノードまでの会話に基づき、日本語の設計文書を作成してください。目的・確定した仕様・未決事項を区別し、本文のみを Markdown で返してください。'
 
 export function planContinuation(
   input: ArtifactInput,

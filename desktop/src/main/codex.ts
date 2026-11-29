@@ -1,6 +1,6 @@
 import type { ThreadItemsListResponse } from 'graphait-codex/v2/ThreadItemsListResponse'
 import { AppServer } from './appServer'
-import { documentPrompt, planContinuation, type GenerationAgent } from './generation'
+import { editPolicy, documentPrompt, planContinuation, type GenerationAgent } from './generation'
 import type { ArtifactInput, PreviewListener } from '../renderer/src/api/types'
 import type { Turn, Mention } from '../renderer/src/domain/conversation'
 import type { CodexTurn } from '../renderer/src/domain/node'
@@ -122,7 +122,7 @@ export async function runCodex(
       if (await isTip(client, parent.threadId, parent.turnId, signal)) {
         await client.request(
           'thread/resume',
-          { threadId: parent.threadId, excludeTurns: true },
+          { threadId: parent.threadId, developerInstructions: editPolicy, excludeTurns: true },
           signal
         )
         threadId = parent.threadId
@@ -133,9 +133,9 @@ export async function runCodex(
         ...(input.cwd ? { cwd: input.cwd } : {}),
         ...(kind === 'implementation'
           ? { sandbox: 'workspace-write' as const }
-          : kind !== 'answer'
+          : kind === 'files'
             ? { sandbox: 'read-only' as const }
-            : {})
+            : { developerInstructions: editPolicy })
       }
       const result = parent
         ? await client.request(
