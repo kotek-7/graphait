@@ -25,6 +25,7 @@ import { DocumentNodeCard, type DocumentFlowNode } from './DocumentNodeCard'
 import { useFileDrop } from './useFileDrop'
 import { MergeBar } from './MergeBar'
 import { SaveStatus } from './SaveStatus'
+import { cardOwnsWheel } from './cardScroll'
 import { createDeviceDetector } from './inputDevice'
 import { revealViewport, zoomAt } from './viewport'
 import { nodeAt, pointOf } from './wire'
@@ -269,9 +270,12 @@ export function GraphCanvas(): React.JSX.Element {
     if (!element) return
     const detector = createDeviceDetector()
     const onWheel = (event: WheelEvent): void => {
+      const target = event.target instanceof Element ? event.target : null
       // 下書きの入力欄は、そのままスクロールさせる。
-      const inField = event.target instanceof Element && event.target.closest('textarea')
-      if (inField && !event.ctrlKey && !event.shiftKey) return
+      if (target?.closest('textarea') && !event.ctrlKey && !event.shiftKey) return
+      // カードの本文にポインターがあり、スクロールできるなら、本文をスクロールさせる。
+      const scroller = target?.closest<HTMLElement>('[data-card-scroll]')
+      if (scroller && cardOwnsWheel(scroller, event)) return
       event.preventDefault()
       const action = wheelAction(detector.detect(event), event, element.clientHeight)
       if (!action) return
