@@ -136,11 +136,19 @@ scoop install kotek-7/graphait
 
 ### Linux
 
-**Debian / Ubuntu**：`dpkg --print-architecture` で表示されるアーキテクチャ（`amd64` または `arm64`）の `.deb` をダウンロードします。そのファイルだけを置いたディレクトリで実行してください。
+**Debian / Ubuntu（amd64・arm64）**
+
+初回のみ、Graphait の公開鍵と APT リポジトリを登録します。
 
 ```sh
-sudo apt install ./graphait_*.deb
+sudo install -d -m 0755 /etc/apt/keyrings
+sudo curl -fsSLo /etc/apt/keyrings/graphait.gpg https://kotek-7.github.io/graphait/apt/graphait.gpg
+sudo curl -fsSLo /etc/apt/sources.list.d/graphait.sources https://kotek-7.github.io/graphait/apt/graphait.sources
+sudo apt update
+sudo apt install graphait
 ```
+
+以降は通常の `apt update` と `apt upgrade` で更新できます。単体の `.deb` も [GitHub Releases](https://github.com/kotek-7/graphait/releases/latest) からダウンロードできます。
 
 **Fedora**：お使いのアーキテクチャの `.rpm` をダウンロードし、そのファイルだけを置いたディレクトリで実行してください。
 
@@ -148,7 +156,7 @@ sudo apt install ./graphait_*.deb
 sudo dnf install ./graphait-*.rpm
 ```
 
-Linux で更新するときは、新しいパッケージをダウンロードして同じ手順でインストールします。
+Fedora で更新するときは、新しいパッケージをダウンロードして同じ手順でインストールします。
 
 ## 最初の作業
 

@@ -66,6 +66,18 @@ GRAPHAIT_AGENT=claude make dev
 | macOS | Intel、Apple Silicon、Universal（両対応） | .dmg |
 | Linux | x64、Arm64 | .deb、.rpm |
 
+### Debian / Ubuntu の APT リポジトリ
+
+Release に添付した amd64・arm64 の両方の `.deb` を SHA-256 で照合し、`reprepro` で索引を作って GitHub Pages の `/apt/` に公開します。公開先は Settings → Pages → Source で **GitHub Actions** を選びます。
+
+署名鍵は Actions シークレット `APT_SIGNING_KEY` に ASCII armor 形式で登録します。使う鍵のフィンガープリントは [distributions](../packaging/apt/distributions) の `SignWith` で指定します。公開する `graphait.sources` は `Signed-By` でこのリポジトリ専用の鍵を参照します。
+
+初回は APT ワークフローの `main` へのマージ時に最新の安定版を公開します。以後は Release への添付完了後に自動公開します。最新の安定版を再公開する場合：
+
+```sh
+gh workflow run apt.yml --ref main
+```
+
 ### Homebrew と Scoop の配布設定
 
 GitHub Releases に配布ファイルがそろうと、有効にした配布先のバージョンと SHA-256 を Actions が更新します。
