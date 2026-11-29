@@ -14,7 +14,7 @@ import {
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { focusAfterRender } from '../commands/focus'
-import { wireDrop } from '../domain/graph'
+import { canCutWire, wireDrop } from '../domain/graph'
 import { CARD_WIDTH, COLUMN_GAP, ROW_GAP, layoutByDepth } from '../domain/layout'
 import type { GraphNode, NodeId } from '../domain/node'
 import { useGraphStore, useSpace } from '../persistence'
@@ -29,10 +29,12 @@ import { cardOwnsWheel } from './cardScroll'
 import { createDeviceDetector } from './inputDevice'
 import { revealViewport, zoomAt } from './viewport'
 import { nodeAt, pointOf } from './wire'
+import { WireEdge, type WireEdgeData } from './WireEdge'
 import { useWireStore } from './wireStore'
 import { wheelAction } from './wheel'
 
 const nodeTypes = { chat: ChatNodeCard, document: DocumentNodeCard }
+const edgeTypes = { wire: WireEdge }
 
 // 正本はストア。React Flow へは、座標・選択・実測の高さを添えて渡す。
 function toFlowNodes(
@@ -58,13 +60,22 @@ function toFlowNodes(
 function toEdges(
   graph: GraphNode[],
   traced: NodeId | null,
-  route: ReadonlyMap<NodeId, number> | null
+  route: ReadonlyMap<NodeId, number> | null,
+  generating: NodeId[],
+  selectedEdge: { source: NodeId; target: NodeId } | null
 ): Edge[] {
   return graph.flatMap((chat) =>
     chat.parents.map((parent) => ({
       id: `${parent}-${chat.id}`,
+      type: 'wire',
       source: String(parent),
       target: String(chat.id),
+      selected: selectedEdge?.source === parent && selectedEdge.target === chat.id,
+      data: {
+        source: parent,
+        target: chat.id,
+        cuttable: canCutWire(graph, parent, chat.id, (id) => generating.includes(id))
+      } satisfies WireEdgeData,
       ...(route?.has(chat.id)
         ? {
             className: 'document-route',
@@ -102,19 +113,21 @@ export function GraphCanvas(): React.JSX.Element {
   )
   const nodes = useMemo(() => [...flowNodes, ...documents], [flowNodes, documents])
   const traced = useGraphStore((state) => state.traced)
+  const generating = useGraphStore((state) => state.pending)
+  const selectedEdge = useGraphStore((state) => state.selectedEdge)
   const route = useGraphStore((state) => state.documentRoute)
   const revealDocument = useGraphStore((state) => state.revealDocument)
   const edges = useMemo(
     () => [
-      ...toEdges(graph, traced, route?.delays ?? null),
-      ...documents.map((doc) => ({
+      ...toEdges(graph, traced, route?.delays ?? null, generating, selectedEdge),
+      ...documents.map((doc): Edge => ({
         id: `artifact-${doc.id}`,
         source: String(doc.data.chat.id),
         target: doc.id,
         style: { stroke: 'var(--color-document)', strokeDasharray: '5 4' }
       }))
     ],
-    [graph, traced, route, documents]
+    [graph, traced, route, documents, generating, selectedEdge]
   )
 
   useEffect(() => {
@@ -298,6 +311,14 @@ export function GraphCanvas(): React.JSX.Element {
       nodes={nodes}
       edges={edges}
       nodeTypes={nodeTypes}
+      edgeTypes={edgeTypes}
+      onEdgeClick={(_event, edge) => {
+        const wire = edge.data as WireEdgeData | undefined
+        if (edge.type === 'wire' && wire?.cuttable) {
+          graphStore.getState().selectEdge({ source: wire.source, target: wire.target })
+        }
+      }}
+      onPaneClick={() => graphStore.getState().selectEdge(null)}
       onNodesChange={onNodesChange}
       onDragOver={onDragOver}
       onDrop={onDrop}

@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { addParent, appendBranch, branchPosition, wireDrop } from './graph'
+import {
+  addParent,
+  appendBranch,
+  branchPosition,
+  canCutWire,
+  canDeleteDraft,
+  cutWire,
+  removeDraft,
+  wireDrop
+} from './graph'
 import type { GraphNode } from './node'
 
 const node = (
@@ -169,5 +178,73 @@ describe('wireDrop', () => {
 
   it('存在しないノードには落とせない', () => {
     expect(wireDrop(nodes, 1, 99, idle)).toBeNull()
+  })
+})
+
+describe('removeDraft', () => {
+  const nodes = [node(1, 0, 0), node(2, 0, 300, [1], ''), node(3, 300, 300, [1])]
+
+  it('回答のない下書きを削除する。元の配列は書き換えない', () => {
+    const next = removeDraft(nodes, 2)
+    expect(next.map((n) => n.id)).toEqual([1, 3])
+    expect(nodes).toHaveLength(3)
+  })
+
+  it('回答済みのノードは削除できない', () => {
+    expect(() => removeDraft(nodes, 3)).toThrow('下書きだけ')
+    expect(() => removeDraft(nodes, 1)).toThrow('下書きだけ')
+  })
+
+  it('存在しないノードは削除できない', () => {
+    expect(() => removeDraft(nodes, 99)).toThrow('見つかりません')
+  })
+})
+
+describe('cutWire', () => {
+  const nodes = [
+    node(1, 0, 0),
+    node(2, 300, 0),
+    node(3, 0, 300, [1, 2], ''),
+    node(4, 300, 300, [1], 'x')
+  ]
+
+  it('下書きに入る線を切る。ほかの参照元は残る', () => {
+    const next = cutWire(nodes, 1, 3)
+    expect(next.find((n) => n.id === 3)?.parents).toEqual([2])
+    expect(nodes[2].parents).toEqual([1, 2])
+  })
+
+  it('最後の線も切れる（参照元のない下書きになる）', () => {
+    const once = cutWire(nodes, 1, 3)
+    expect(cutWire(once, 2, 3).find((n) => n.id === 3)?.parents).toEqual([])
+  })
+
+  it('回答済みのノードに入る線は切れない', () => {
+    expect(() => cutWire(nodes, 1, 4)).toThrow('切れません')
+  })
+
+  it('つながっていない線、存在しないノードは切れない', () => {
+    expect(() => cutWire(nodes, 2, 4)).toThrow()
+    expect(() => cutWire([node(3, 0, 0, [1], '')], 2, 3)).toThrow('つながっていません')
+    expect(() => cutWire(nodes, 1, 99)).toThrow('見つかりません')
+  })
+})
+
+describe('canDeleteDraft・canCutWire', () => {
+  const nodes = [node(1, 0, 0), node(2, 0, 300, [1], ''), node(3, 300, 300, [1], 'x')]
+  const idle = (): boolean => false
+
+  it('生成中でない下書きだけ、削除できる', () => {
+    expect(canDeleteDraft(nodes, 2, idle)).toBe(true)
+    expect(canDeleteDraft(nodes, 2, (id) => id === 2)).toBe(false)
+    expect(canDeleteDraft(nodes, 3, idle)).toBe(false)
+    expect(canDeleteDraft(nodes, 99, idle)).toBe(false)
+  })
+
+  it('生成中でない下書きに入る線だけ、切れる', () => {
+    expect(canCutWire(nodes, 1, 2, idle)).toBe(true)
+    expect(canCutWire(nodes, 1, 2, (id) => id === 2)).toBe(false)
+    expect(canCutWire(nodes, 1, 3, idle)).toBe(false)
+    expect(canCutWire(nodes, 3, 2, idle)).toBe(false)
   })
 })

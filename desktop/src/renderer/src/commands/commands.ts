@@ -227,6 +227,33 @@ export const commands: Command<CommandContext>[] = [
     run: (ctx) => ctx.view.fit(state(ctx).selection)
   },
 
+  {
+    id: 'edge.cut',
+    title: '選んだつなぎ（線）を切る',
+    group: '選択',
+    scope: 'graph',
+    keys: ['Delete', 'Backspace', 'x'],
+    when: (ctx) => state(ctx).selectedEdge !== null,
+    condition: '回答のない下書きに入る線を選んでいるとき',
+    reference: OTHER,
+    run: (ctx) => {
+      const edge = state(ctx).selectedEdge
+      if (edge) state(ctx).cutWire(edge.source, edge.target)
+    }
+  },
+  {
+    id: 'node.delete',
+    title: '回答のない下書きを削除する',
+    group: 'ノード',
+    scope: 'graph',
+    keys: ['Delete', 'Backspace', 'x'],
+    when: (ctx) => !merging(ctx) && hasSelection(ctx),
+    condition: '回答のない下書きを選んでいるとき',
+    reference: OTHER,
+    run: (ctx) => {
+      state(ctx).deleteDrafts(state(ctx).selection)
+    }
+  },
   select('select.up', '参照元のノードへ移る', 'ArrowUp', 'up'),
   select('select.down', '子のノードへ移る', 'ArrowDown', 'down'),
   select('select.left', '同じ段の左のノードへ移る', 'ArrowLeft', 'left'),
