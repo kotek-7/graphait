@@ -180,6 +180,15 @@
   background: var(--color-code-bar);
 }
 
+dialog[data-reader] {
+  --reader-gutter: clamp(8px, 2vmin, 24px);
+  --available-width: calc(100dvw - 2 * var(--reader-gutter));
+  width: fit-content;
+  min-width: min(var(--available-width), calc(var(--card-width) * var(--reader-zoom)));
+  max-width: min(var(--available-width), calc(860px * var(--reader-zoom)));
+  max-height: calc(100dvh - 2 * var(--reader-gutter));
+}
+
 /* React Flow の既定（明暗に追従する値）を、グラフのテーマに合わせる。 */
 html .react-flow {
   --xy-edge-stroke-default: var(--color-wire);
