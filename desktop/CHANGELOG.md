@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/kotek-7/graphait/compare/v0.9.1...v0.10.0) (2026-11-29)
+
+
+### Features
+
+* 画像やファイルをドロップして参照ノードに追加する ([#74](https://github.com/kotek-7/graphait/issues/74)) ([84d53bc](https://github.com/kotek-7/graphait/commit/84d53bc37bb96993b05e4f10f7789a66468017f2))
+
 ## [0.9.1](https://github.com/kotek-7/graphait/compare/v0.9.0...v0.9.1) (2026-11-29)
 
 
