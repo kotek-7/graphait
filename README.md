@@ -1,4 +1,7 @@
 # Graphait
+
+https://github.com/user-attachments/assets/b14efaf7-a036-49f1-9989-16a6a4c3557d
+
 Graph + AI + イト = 𝑮𝒓𝒂𝒑𝒉𝒂𝒊𝒕
 (ﾄﾞﾔｧ)
 
