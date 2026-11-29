@@ -21,6 +21,10 @@ const glyphs = {
   plus: 'M12 4v16M4 12h16',
   minus: 'M4 12h16',
   help: 'M7.5 8a4.5 4.5 0 1 1 7 3.75C12.5 13 12 14 12 15.5M12 20h.01',
+  code: 'm8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16',
+  preview: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  openWindow: 'M12 4H4v16h16v-8M14 3h7v7m0-7-11 11',
+  play: 'M7 4l13 8-13 8z',
   folder: 'M3 7V5h6l2 2h10v12H3z',
   document: 'M5 2h9l5 5v15H5zM14 2v6h5M8 12h8m-8 4h8',
   copy: 'M8 8h11v11H8zM5 16V5h11'
