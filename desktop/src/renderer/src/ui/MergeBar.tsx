@@ -18,7 +18,7 @@ export function MergeBar(): React.JSX.Element | null {
       >
         <span className="flex items-center gap-1.5 text-accent tabular-nums">
           <Icon name="links" />
-          {count}
+          <span className="ui-digits">{count}</span>
         </span>
         <button
           type="button"

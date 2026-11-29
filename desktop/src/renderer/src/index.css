@@ -96,6 +96,11 @@
   }
 }
 
+/* Center the visible digits beside icons, excluding the font’s ascender and descender space. */
+.ui-digits {
+  text-box: trim-both cap alphabetic;
+}
+
 @keyframes surface-appear {
   from {
     opacity: 0;

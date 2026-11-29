@@ -27,7 +27,7 @@ export function DocumentNodeCard({
       <header className="flex cursor-grab items-center gap-2 rounded-t-[11px] border-b border-divider bg-document-surface px-2.5 py-1.5 text-document">
         <Icon name="document" />
         <span className="text-xs">設計文書</span>
-        <small className="font-mono text-[11px]">#{String(chat.id).padStart(2, '0')}</small>
+        <small className="ui-digits font-mono text-[11px]">#{String(chat.id).padStart(2, '0')}</small>
         <button
           type="button"
           title="設計文書を拡大"

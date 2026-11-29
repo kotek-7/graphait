@@ -1,5 +1,6 @@
 // 旧版のアイコン定義。意味は文章ではなく形で伝える。
 const glyphs = {
+  chevronDown: 'M6 9l6 6 6-6',
   settings:
     'M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
   check: 'M4 12l5 5L20 6',
@@ -34,7 +35,9 @@ export function Icon({
     <svg
       viewBox="0 0 24 24"
       aria-hidden="true"
-      className={`size-[17px] fill-none stroke-current stroke-[1.7] [stroke-linecap:round] [stroke-linejoin:round] ${className ?? ''}`}
+      width="17"
+      height="17"
+      className={`block shrink-0 fill-none stroke-current stroke-[1.7] [stroke-linecap:round] [stroke-linejoin:round] ${className ?? ''}`}
     >
       <path d={glyphs[name]} />
     </svg>

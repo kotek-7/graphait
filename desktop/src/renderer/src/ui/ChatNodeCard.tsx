@@ -77,7 +77,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
             name={busy ? 'wait' : 'prompt'}
             className={`size-3.5 text-ink-question ${busy ? 'animate-spin motion-reduce:animate-none' : ''}`}
           />
-          <small className="font-mono text-[11px] tracking-[0.08em] font-semibold text-ink-question tabular-nums">
+          <small className="ui-digits font-mono text-[11px] tracking-[0.08em] font-semibold text-ink-question tabular-nums">
             #{String(chat.id).padStart(2, '0')}
           </small>
           {answer && (

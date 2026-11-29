@@ -36,7 +36,7 @@ export function FollowUp({
         className="inline-flex items-center gap-1 font-mono text-xs text-accent"
       >
         <Icon name="links" className="size-3.5" />
-        {node.parents.length}
+        <span className="ui-digits">{node.parents.length}</span>
       </span>
       <div className="relative min-w-0 flex-1">
         <input
@@ -64,7 +64,7 @@ export function FollowUp({
             disabled={!text.trim()}
             onClick={submit}
           >
-            <Icon name="enter" className="size-3.5!" />
+            <Icon name="enter" className="size-3.5" />
           </button>
         )}
       </div>
