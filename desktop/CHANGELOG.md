@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/kotek-7/graphait/compare/v0.7.14...v0.8.0) (2026-11-29)
+
+
+### Features
+
+* 回答と設計文書を生成中から表示 ([#66](https://github.com/kotek-7/graphait/issues/66)) ([b49fd68](https://github.com/kotek-7/graphait/commit/b49fd68baee19b258b4e1c69d85edd7e9ace1803))
+
 ## [0.7.14](https://github.com/kotek-7/graphait/compare/v0.7.13...v0.7.14) (2026-11-29)
 
 
