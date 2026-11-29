@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.1](https://github.com/kotek-7/graphait/compare/v0.10.0...v0.10.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* アイコンとラベルの垂直位置を揃える ([4b60be1](https://github.com/kotek-7/graphait/commit/4b60be113501806a4e308ee9af04580d4269ca39))
+
 ## [0.10.0](https://github.com/kotek-7/graphait/compare/v0.9.1...v0.10.0) (2026-11-29)
 
 
