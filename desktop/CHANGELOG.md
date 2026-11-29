@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.1](https://github.com/kotek-7/graphait/compare/v0.9.0...v0.9.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* 次の指示の送信アイコンを小さくする ([#70](https://github.com/kotek-7/graphait/issues/70)) ([bdb03ac](https://github.com/kotek-7/graphait/commit/bdb03ac4ee80bea5c608568feeb5d108472acc4c))
+
 ## [0.9.0](https://github.com/kotek-7/graphait/compare/v0.8.0...v0.9.0) (2026-11-29)
 
 
