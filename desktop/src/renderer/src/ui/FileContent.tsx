@@ -1,9 +1,24 @@
 import type { ImportedFile } from '../domain/node'
+import { Icon } from './Icon'
+import { ghostButtonClass } from './styles'
+import { Tooltip } from './Tooltip'
 
 export function FileContent({ file }: { file: ImportedFile }): React.JSX.Element {
   return (
     <div className="min-w-0">
-      <p className="break-all font-semibold">{file.name}</p>
+      <div className="flex items-start gap-2">
+        <p className="min-w-0 flex-1 break-all font-semibold">{file.name}</p>
+        <Tooltip label="保存場所を表示">
+          <button
+            type="button"
+            aria-label="保存場所を表示"
+            className={`nodrag shrink-0 ${ghostButtonClass}`}
+            onClick={() => window.spaces.revealFile(file.path)}
+          >
+            <Icon name="folder" />
+          </button>
+        </Tooltip>
+      </div>
       <small className="text-ink-muted">{file.size.toLocaleString()} B</small>
       {file.preview ? (
         <img
@@ -17,13 +32,6 @@ export function FileContent({ file }: { file: ImportedFile }): React.JSX.Element
           {file.text}
         </pre>
       ) : null}
-      <button
-        type="button"
-        className="nodrag block text-xs text-link underline"
-        onClick={() => window.spaces.revealFile(file.path)}
-      >
-        保存場所を表示
-      </button>
     </div>
   )
 }
