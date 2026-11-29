@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react'
+import { createContext, useContext, type Context } from 'react'
 import { useStore } from 'zustand'
 import { spaceApi } from '../api'
 import { createGraphStore, type GraphState } from '../store/graphStore'
@@ -20,7 +20,14 @@ export interface SpaceSession {
   store: ReturnType<typeof createGraphStore>
   queue: ReturnType<typeof createWriteQueue>
 }
-export const SpaceContext = createContext<SpaceSession | null>(null)
+// HMR では Provider と利用側が別々に更新されるため、同じ Context を引き継ぐ。
+type SpaceContextType = Context<SpaceSession | null>
+const hot = import.meta.hot
+export const SpaceContext: SpaceContextType =
+  (hot?.data.spaceContext as SpaceContextType | undefined) ??
+  createContext<SpaceSession | null>(null)
+if (hot) hot.data.spaceContext = SpaceContext
+
 export function useSpace(): SpaceSession {
   const session = useContext(SpaceContext)
   if (!session) throw new Error('Space を開いていません。')
