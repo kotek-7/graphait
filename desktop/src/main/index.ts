@@ -3,10 +3,13 @@ import { SpaceDatabase } from './spaces'
 import { loadAgentSettings } from './agentSettings'
 import type { AgentName } from '../preload/settings'
 import { dirname, join, resolve } from 'node:path'
+import { registerShip, type WithAgent } from './shipService'
 import { importFile } from './fileImport'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { closeCodex, codexAgent } from './codex'
 import icon from '../../resources/icon.png?asset'
+
+const appContents = new WeakSet<Electron.WebContents>()
 
 function createWindow(): void {
   // Create the browser window.
@@ -22,6 +25,7 @@ function createWindow(): void {
     }
   })
 
+  appContents.add(mainWindow.webContents)
   mainWindow.on('ready-to-show', () => {
     mainWindow.show()
   })
@@ -72,9 +76,7 @@ app.whenReady().then(async () => {
   const pending = new Map<string, { agent: AgentName; count: number }>()
 
   function fromApp(event: Electron.IpcMainEvent | Electron.IpcMainInvokeEvent): boolean {
-    return (
-      !!BrowserWindow.fromWebContents(event.sender) && event.senderFrame === event.sender.mainFrame
-    )
+    return appContents.has(event.sender) && event.senderFrame === event.sender.mainFrame
   }
   function handle<T extends unknown[]>(channel: string, handler: (...args: T) => unknown): void {
     ipcMain.handle(channel, (event, ...args) => {
@@ -106,6 +108,20 @@ app.whenReady().then(async () => {
     return settings.get(active)
   })
 
+  const withAgent: WithAgent = async (id, run) => {
+    const binding = pending.get(id) ?? { agent: activeAgent(id) ?? settings.get().active, count: 0 }
+    pending.set(id, binding)
+    binding.count++
+    try {
+      const agent = binding.agent === 'claude' ? (await import('./claude')).claudeAgent : codexAgent
+      return await run(binding.agent, agent)
+    } finally {
+      if (--binding.count === 0) pending.delete(id)
+    }
+  }
+  const shutdown = new AbortController()
+  app.once('will-quit', () => shutdown.abort())
+  registerShip(handle, join(app.getPath('userData'), 'snapshots'), db, withAgent, shutdown.signal)
   let quitting = false
   app.on('before-quit', () => {
     quitting = true
@@ -153,10 +169,6 @@ app.whenReady().then(async () => {
       if (!fromApp(event)) {
         return { error: 'この画面から生成を開始できません。' }
       }
-      const agentName = activeAgent(id) ?? settings.get().active
-      const binding = pending.get(id) ?? { agent: agentName, count: 0 }
-      pending.set(id, binding)
-      binding.count++
       const controller = new AbortController()
       const cancel = (): void => controller.abort()
       let timer: ReturnType<typeof setTimeout> | undefined
@@ -178,22 +190,26 @@ app.whenReady().then(async () => {
         const saved =
           kind === 'generate' ? db().savedAnswer(id, input) : db().savedDocument(id, input)
         if (saved) return saved
-        const agent =
-          binding.agent === 'claude' ? (await import('./claude')).claudeAgent : codexAgent
-        const readTools = (node: number): unknown[] => db().readTools(id, node)
-        if (kind === 'generate') {
-          const answer = await agent.generate(input, controller.signal, readTools, onPreview)
+        return await withAgent(id, async (name, agent) => {
+          const readTools = (node: number): unknown[] => db().readTools(id, node)
+          if (kind === 'generate') {
+            const answer = await agent.generate(input, controller.signal, readTools, onPreview)
+            controller.signal.throwIfAborted()
+            return db().saveAnswer(id, input, answer)
+          }
+          const document = await agent.createArtifact(
+            input,
+            controller.signal,
+            readTools,
+            onPreview
+          )
           controller.signal.throwIfAborted()
-          return db().saveAnswer(id, input, answer)
-        }
-        const document = await agent.createArtifact(input, controller.signal, readTools, onPreview)
-        controller.signal.throwIfAborted()
-        return db().saveDocument(id, input, document, binding.agent)
+          return db().saveDocument(id, input, document, name)
+        })
       } catch (error) {
         return { error: error instanceof Error ? error.message : '生成できませんでした。' }
       } finally {
         clearTimeout(timer)
-        if (--binding.count === 0) pending.delete(id)
         event.sender.removeListener('destroyed', cancel)
       }
     })

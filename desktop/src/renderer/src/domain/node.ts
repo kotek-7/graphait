@@ -26,7 +26,21 @@ export interface ImportedFile {
 }
 
 // グラフ上のノード。設計文書は、そのノードに至る履歴と一対一に対応する。
+export interface ShipSnapshot {
+  id: string
+  base: string
+  revision: string
+  files: string[]
+  entry: string
+  source: string
+  kind: 'ui' | 'code' | 'image' | 'video'
+  poster?: string
+}
+export type ShipStep = 'design' | 'implementation' | 'local'
 export interface GraphNode extends ChatNode {
+  shipStep?: ShipStep
+  fromDocument?: boolean
+  snapshot?: ShipSnapshot
   x: number
   y: number
   checkpoint?: AgentCheckpoint

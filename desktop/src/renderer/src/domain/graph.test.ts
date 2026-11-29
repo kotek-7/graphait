@@ -214,6 +214,12 @@ describe('cutWire', () => {
     expect(nodes[2].parents).toEqual([1, 2])
   })
 
+  it('Ship の生成を再試行できるように参照元を固定する', () => {
+    const draft: GraphNode = { ...nodes[2], parents: [1], shipStep: 'implementation' }
+    expect(canCutWire([draft], 1, draft.id, () => false)).toBe(false)
+    expect(() => cutWire([draft], 1, draft.id)).toThrow('切れません')
+  })
+
   it('最後の線も切れる（参照元のない下書きになる）', () => {
     const once = cutWire(nodes, 1, 3)
     expect(cutWire(once, 2, 3).find((n) => n.id === 3)?.parents).toEqual([])

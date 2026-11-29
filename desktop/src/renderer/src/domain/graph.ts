@@ -68,7 +68,8 @@ export function addParent(nodes: GraphNode[], draftId: NodeId, sourceId: NodeId)
   const source = nodes.find((node) => node.id === sourceId)
   if (!source?.output) throw new Error('参照先の回答が見つかりません。')
   const draft = nodes.find((node) => node.id === draftId)
-  if (!draft || draft.output) throw new Error('参照元を足せるのは、回答のない下書きだけです。')
+  if (!draft || draft.output || draft.shipStep)
+    throw new Error('参照元を足せるのは、回答のない下書きだけです。')
   if (draft.parents.includes(sourceId)) throw new Error('すでに接続されています。')
   return nodes.map((node) =>
     node.id === draftId ? { ...node, parents: [...node.parents, sourceId] } : node
@@ -93,7 +94,7 @@ export function wireDrop(
   const target = nodes.find((node) => node.id === targetId)
   if (!target) return null
   if (target.output) return { kind: 'merge', target: target.id }
-  if (isBusy(target.id) || target.parents.includes(sourceId)) return null
+  if (target.shipStep || isBusy(target.id) || target.parents.includes(sourceId)) return null
   return { kind: 'connect', target: target.id }
 }
 
@@ -110,6 +111,7 @@ export function removeDraft(nodes: GraphNode[], id: NodeId): GraphNode[] {
 export function cutWire(nodes: GraphNode[], sourceId: NodeId, targetId: NodeId): GraphNode[] {
   const target = nodes.find((node) => node.id === targetId)
   if (!target) throw new Error('ノードが見つかりません。')
+  if (target.shipStep) throw new Error('Ship の参照元は切れません。')
   if (target.output) throw new Error('回答済みのノードの参照元は、切れません。')
   if (!target.parents.includes(sourceId)) throw new Error('つながっていません。')
   return nodes.map((node) =>
@@ -135,5 +137,11 @@ export function canCutWire(
   isBusy: (id: NodeId) => boolean
 ): boolean {
   const target = nodes.find((node) => node.id === targetId)
-  return Boolean(target && !target.output && !isBusy(targetId) && target.parents.includes(sourceId))
+  return Boolean(
+    target &&
+    !target.shipStep &&
+    !target.output &&
+    !isBusy(targetId) &&
+    target.parents.includes(sourceId)
+  )
 }

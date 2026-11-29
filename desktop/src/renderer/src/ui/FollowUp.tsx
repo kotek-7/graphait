@@ -1,5 +1,6 @@
 import type { GraphNode } from '../domain/node'
 import { useGraphStore } from '../persistence'
+import { ShipButton } from './ShipContent'
 import { DocumentButton } from './DocumentControls'
 import { Icon } from './Icon'
 import { buttonClass, fieldClass } from './styles'
@@ -84,7 +85,8 @@ export function FollowUp({
           </button>
         </Tooltip>
       )}
-      {!disabled && <DocumentButton node={node} />}
+      {!disabled && !node.shipStep && <DocumentButton node={node} />}
+      {!disabled && <ShipButton node={node} />}
     </div>
   )
 }

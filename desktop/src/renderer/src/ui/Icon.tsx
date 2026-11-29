@@ -1,5 +1,6 @@
 // 旧版のアイコン定義。意味は文章ではなく形で伝える。
 const glyphs = {
+  ship: 'M3 11 21 3l-7 18-3-8-8-2zm8 2L21 3',
   chevronDown: 'M6 9l6 6 6-6',
   edit: 'M4 16L16 4l4 4L8 20l-5 1zM14 6l4 4',
   settings:

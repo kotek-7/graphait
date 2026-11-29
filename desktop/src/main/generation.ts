@@ -14,6 +14,8 @@ export interface AgentAnswer extends GenerateOutput {
 export type ReadTools = (node: number) => unknown[]
 
 export interface GenerationAgent {
+  composeFiles(prompt: string, signal: AbortSignal): Promise<string>
+  implement(design: string, cwd: string, signal: AbortSignal): Promise<string>
   generate(
     input: GenerateInput,
     signal?: AbortSignal,

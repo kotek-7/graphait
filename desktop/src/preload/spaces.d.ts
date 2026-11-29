@@ -9,6 +9,11 @@ import type { Change } from '../renderer/src/persistence/repository'
 import type { GraphNode, ImportedFile } from '../renderer/src/domain/node'
 
 export interface SpaceGenerationApi {
+  ship(space: string, target: number): Promise<GraphNode>
+  readSnapshot(space: string, target: number, path: string, image?: boolean): Promise<string>
+  checkoutChanged(space: string, target: number): Promise<boolean>
+  checkoutSnapshot(space: string, target: number): Promise<void>
+  openSnapshot(space: string, target: number): Promise<void>
   generate(
     space: string,
     input: AnswerRequest,

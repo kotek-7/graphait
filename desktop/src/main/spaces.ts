@@ -1,3 +1,4 @@
+import type { SnapshotRef } from './ship'
 import { createHash, randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import type {
@@ -26,6 +27,10 @@ export class SpaceDatabase {
           CREATE TABLE IF NOT EXISTS nodes (
             space TEXT NOT NULL REFERENCES spaces(id), id INTEGER NOT NULL, data TEXT NOT NULL,
             PRIMARY KEY(space,id)
+          );
+          CREATE TABLE IF NOT EXISTS ship_inputs (
+            space TEXT NOT NULL REFERENCES spaces(id), owner INTEGER NOT NULL, attached INTEGER NOT NULL,
+            snapshot TEXT NOT NULL, PRIMARY KEY(space,owner,attached)
           );
           CREATE TABLE IF NOT EXISTS active_space (
             singleton INTEGER PRIMARY KEY CHECK(singleton=1), space TEXT NOT NULL REFERENCES spaces(id)
@@ -180,7 +185,7 @@ export class SpaceDatabase {
     return row.tools ? JSON.parse(String(row.tools)) : []
   }
 
-  private node(id: string, target: number): GraphNode {
+  node(id: string, target: number): GraphNode {
     const row = this.db.prepare('SELECT data FROM nodes WHERE space=? AND id=?').get(id, target)
     if (!row) throw new Error('対象ノードが見つかりません。')
     return restoreCheckpoints([JSON.parse(String(row.data))])[0]
@@ -205,6 +210,45 @@ export class SpaceDatabase {
     if (!node.output || input.sourceIds?.length !== 1 || input.sourceIds[0] !== node.id)
       throw new Error('設計文書の対象ノードが一致しません。')
     return node.artifact ? { output: node.artifact.markdown } : undefined
+  }
+
+  shipInput(space: string, owner: number, attached: boolean): SnapshotRef | undefined {
+    const row = this.db
+      .prepare('SELECT snapshot FROM ship_inputs WHERE space=? AND owner=? AND attached=?')
+      .get(space, owner, Number(attached))
+    return row ? (JSON.parse(String(row.snapshot)) as SnapshotRef) : undefined
+  }
+  pinShipInput(space: string, owner: number, attached: boolean, ref: SnapshotRef): SnapshotRef {
+    this.db
+      .prepare('INSERT OR IGNORE INTO ship_inputs VALUES(?,?,?,?)')
+      .run(space, owner, Number(attached), JSON.stringify(ref))
+    return this.shipInput(space, owner, attached)!
+  }
+
+  saveShipStep(
+    id: string,
+    draft: GraphNode,
+    result: { output: string; snapshot?: GraphNode['snapshot'] },
+    agent: AgentName
+  ): GraphNode {
+    return this.transaction(() => {
+      const current = this.node(id, draft.id)
+      if (current.output) return current
+      if (
+        !draft.shipStep ||
+        draft.shipStep !== current.shipStep ||
+        current.parents.length !== 1 ||
+        current.parents[0] !== draft.parents[0] ||
+        current.fromDocument !== draft.fromDocument
+      )
+        throw new Error('生成元が変わりました。')
+      this.bind(id, agent)
+      const completed = { ...current, ...result }
+      this.db
+        .prepare('UPDATE nodes SET data=? WHERE space=? AND id=?')
+        .run(JSON.stringify(completed), id, draft.id)
+      return completed
+    })
   }
 
   saveAnswer(id: string, input: AnswerRequest, result: AgentAnswer): GenerateOutput {

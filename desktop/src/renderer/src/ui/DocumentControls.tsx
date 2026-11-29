@@ -5,6 +5,7 @@ import { Answer } from './Answer'
 import { Icon } from './Icon'
 import { ReadingPreview } from './ReadingPreview'
 import { buttonClass } from './styles'
+import { ShipButton } from './ShipContent'
 import { Tooltip } from './Tooltip'
 
 export function DocumentButton({ node }: { node: GraphNode }): React.JSX.Element {
@@ -112,6 +113,7 @@ export function DocumentContent({
             </button>
           </>
         )}
+        {node.artifact && <ShipButton node={node} document />}
         {node.artifact && (
           <button
             type="button"

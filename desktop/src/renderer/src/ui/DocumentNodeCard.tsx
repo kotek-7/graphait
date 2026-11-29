@@ -25,6 +25,12 @@ export function DocumentNodeCard({
         isConnectable={false}
         className="bg-document!"
       />
+      <Handle
+        type="source"
+        position={Position.Bottom}
+        isConnectable={false}
+        className="bg-document!"
+      />
       <header className="flex cursor-grab items-center gap-2 rounded-t-[11px] border-b border-divider bg-document-surface px-2.5 py-1.5 text-document">
         <Icon name="document" />
         <span className="text-xs">設計文書</span>
