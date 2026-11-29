@@ -79,4 +79,20 @@ describe('attachPersistence', () => {
     await tick(1000)
     expect(apply).not.toHaveBeenCalled()
   })
+
+  it('削除した下書きと、切ったつなぎは、保存先へ届く', async () => {
+    const { store, repository } = setup()
+    const draft = store.getState().dropWire(4, null, { x: 0, y: 0 })!.id
+    store.getState().connect(2, draft)
+    await tick()
+    expect(repository.snapshot().find((n) => n.id === draft)?.parents).toEqual([4, 2])
+
+    store.getState().cutWire(4, draft)
+    await tick()
+    expect(repository.snapshot().find((n) => n.id === draft)?.parents).toEqual([2])
+
+    store.getState().deleteDrafts([draft])
+    await tick()
+    expect(repository.snapshot().some((n) => n.id === draft)).toBe(false)
+  })
 })

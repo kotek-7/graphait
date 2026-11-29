@@ -1,7 +1,16 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import type { GenerationContext, GraphaitApi } from '../api/types'
 import { conversationPath, generationContext } from '../domain/conversation'
-import { addParent, appendBranch, wireDrop, type WireDrop } from '../domain/graph'
+import {
+  addParent,
+  appendBranch,
+  canCutWire,
+  canDeleteDraft,
+  cutWire,
+  removeDraft,
+  wireDrop,
+  type WireDrop
+} from '../domain/graph'
 import { CARD_WIDTH, COLUMN_GAP, ROW_GAP, type Position } from '../domain/layout'
 import { restoreCheckpoints, type GraphNode, type ImportedFile, type NodeId } from '../domain/node'
 
@@ -52,6 +61,13 @@ export interface GraphState {
   moveNode: (id: NodeId, position: Position) => void
   applyLayout: (positions: Map<NodeId, Position>) => void
   select: (id: NodeId, selected: boolean) => void
+  // 選んでいるつなぎ（線）。切れるつなぎだけ選べる。ノードの選択とは、同時に持たない。
+  selectedEdge: { source: NodeId; target: NodeId } | null
+  selectEdge: (edge: { source: NodeId; target: NodeId } | null) => void
+  // つなぎを切る。回答のない下書きに入る線だけ。
+  cutWire: (sourceId: NodeId, targetId: NodeId) => void
+  // 回答のない下書きを削除する。生成中の下書きや、回答済みのノードは削除しない。削除したノードの番号を返す。
+  deleteDrafts: (ids: NodeId[]) => NodeId[]
   // 選択を置き換え、新しく選んだノードが見える位置へ視点を寄せる。キー操作で選択を移すときに使う。
   focusNode: (id: NodeId) => void
   clearSelection: () => void
@@ -107,6 +123,7 @@ export function createGraphStore(
     nodes: restoreCheckpoints(initial),
     heights: {},
     selection: [],
+    selectedEdge: null,
     pendingReveal: null,
     needsLayout: true,
     traced: null,
@@ -293,17 +310,56 @@ export function createGraphStore(
         const has = state.selection.includes(id)
         if (selected === has) return state
         return {
-          selection: selected ? [...state.selection, id] : state.selection.filter((s) => s !== id)
+          selection: selected ? [...state.selection, id] : state.selection.filter((s) => s !== id),
+          // ノードを選んだら、つなぎの選択は外す。
+          selectedEdge: selected ? null : state.selectedEdge
         }
       }),
 
+    selectEdge: (edge) =>
+      set((state) => {
+        if (edge === null) return state.selectedEdge ? { selectedEdge: null } : state
+        if (
+          !canCutWire(state.nodes, edge.source, edge.target, (id) => state.pending.includes(id))
+        ) {
+          return state
+        }
+        return { selectedEdge: edge, selection: [] }
+      }),
+
+    cutWire: (sourceId, targetId) => {
+      const { nodes, pending } = get()
+      if (!canCutWire(nodes, sourceId, targetId, (id) => pending.includes(id))) return
+      set({ nodes: cutWire(nodes, sourceId, targetId), selectedEdge: null })
+    },
+
+    deleteDrafts: (ids) => {
+      const { nodes, pending } = get()
+      const removable = [...new Set(ids)].filter((id) =>
+        canDeleteDraft(nodes, id, (candidate) => pending.includes(candidate))
+      )
+      if (!removable.length) return []
+      const gone = new Set(removable)
+      set((state) => ({
+        nodes: removable.reduce((rest, id) => removeDraft(rest, id), state.nodes),
+        selection: state.selection.filter((id) => !gone.has(id)),
+        followUps: Object.fromEntries(
+          Object.entries(state.followUps).filter(([id]) => !gone.has(Number(id)))
+        ),
+        errors: Object.fromEntries(
+          Object.entries(state.errors).filter(([id]) => !gone.has(Number(id)))
+        )
+      }))
+      return removable
+    },
+
     focusNode: (id) => {
       if (!get().nodes.some((node) => node.id === id)) return
-      set({ selection: [id], pendingReveal: id })
+      set({ selection: [id], selectedEdge: null, pendingReveal: id })
     },
 
     clearSelection: () => {
-      if (get().selection.length) set({ selection: [] })
+      if (get().selection.length || get().selectedEdge) set({ selection: [], selectedEdge: null })
     },
 
     branch: (parentIds, instruction, position) => {
