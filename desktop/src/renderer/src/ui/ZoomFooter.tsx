@@ -7,7 +7,7 @@ import { buttonClass } from './styles'
 export function ZoomFooter(): React.JSX.Element {
   const { zoomTo, fitView } = useReactFlow()
   const { zoom } = useViewport()
-  const small = `size-[27px] p-0! ${buttonClass}`
+  const small = `size-[27px] p-0! [&>svg]:size-3.5 ${buttonClass}`
   const toggleGuide = useGuideStore((state) => state.toggle)
 
   return (
@@ -20,9 +20,7 @@ export function ZoomFooter(): React.JSX.Element {
         className={small}
         onClick={toggleGuide}
       >
-        <span aria-hidden="true" className="text-[17px] leading-none font-semibold">
-          ?
-        </span>
+        <Icon name="help" />
       </button>
       <div className="ml-auto flex items-center gap-2">
         <button
@@ -32,7 +30,7 @@ export function ZoomFooter(): React.JSX.Element {
           className={small}
           onClick={() => void zoomTo(zoom * 0.8, { duration: 150 })}
         >
-          <Icon name="minus" className="size-3.5" />
+          <Icon name="minus" />
         </button>
         <output className="ui-digits min-w-[37px] text-center tabular-nums">{Math.round(zoom * 100)}%</output>
         <button
@@ -42,7 +40,7 @@ export function ZoomFooter(): React.JSX.Element {
           className={small}
           onClick={() => void zoomTo(zoom * 1.25, { duration: 150 })}
         >
-          <Icon name="plus" className="size-3.5" />
+          <Icon name="plus" />
         </button>
         <button
           type="button"
@@ -51,7 +49,7 @@ export function ZoomFooter(): React.JSX.Element {
           className={small}
           onClick={() => void fitView({ padding: 0.12, duration: 200 })}
         >
-          <Icon name="fit" className="size-3.5" />
+          <Icon name="fit" />
         </button>
       </div>
     </footer>
