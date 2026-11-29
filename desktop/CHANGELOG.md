@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.1](https://github.com/kotek-7/graphait/compare/v0.17.0...v0.17.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* 開発中の再読み込みで Space の画面が消えるのを防ぐ ([#100](https://github.com/kotek-7/graphait/issues/100)) ([f65ddee](https://github.com/kotek-7/graphait/commit/f65ddeefab3e400c780f27340c63796b05275ece))
+
 ## [0.17.0](https://github.com/kotek-7/graphait/compare/v0.16.0...v0.17.0) (2026-11-29)
 
 
