@@ -64,7 +64,7 @@ export function FollowUp({
             disabled={!text.trim()}
             onClick={submit}
           >
-            <Icon name="enter" className="size-5!" />
+            <Icon name="enter" className="size-3.5!" />
           </button>
         )}
       </div>
