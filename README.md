@@ -77,9 +77,8 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  B["B<br/>指示：形式を選んで<br/>Result：JSON"]
-  B -->|"× 指示を変更"| X["形式を比較して"]
-  B -->|"× Result を変更"| R["YAML"]
+  A["A"] --> B["B"]
+  X["新しい指示"] -. "❌ 指示を変える" .-> A
 ```
 
 **生成後の接続**
