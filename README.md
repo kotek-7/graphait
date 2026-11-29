@@ -85,8 +85,8 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A["A"] --> B["生成済みの B"]
-  C["C"] -. "× あとから注入" .-> B
+  A["A"] --> B["B"]
+  C["C"] -. "❌ あとから注入する" .-> B
 ```
 
 ## ノードと接続
