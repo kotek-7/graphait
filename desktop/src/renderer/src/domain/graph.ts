@@ -35,12 +35,13 @@ export function branchPosition(
 }
 
 // 参照元の回答を親にして、新しい下書きのノードを足す。親は回答済みでなければならない。
-// 既存のノードは書き換えない。
+// 置く位置を指定しなければ、親の真下に置く。既存のノードは書き換えない。
 export function appendBranch(
   nodes: GraphNode[],
   parentIds: NodeId[],
   instruction: string,
-  options: PlacementOptions
+  options: PlacementOptions,
+  at?: Position
 ): { nodes: GraphNode[]; created: GraphNode } {
   const ids = [...new Set(parentIds)]
   if (!ids.length) throw new Error('参照元の回答を選んでください。')
@@ -49,7 +50,7 @@ export function appendBranch(
     if (!parent?.output) throw new Error('参照先の回答が見つかりません。')
     return parent
   })
-  const { x, y } = branchPosition(nodes, parents, options)
+  const { x, y } = at ?? branchPosition(nodes, parents, options)
   const created: GraphNode = {
     id: Math.max(0, ...nodes.map((node) => node.id)) + 1,
     parents: ids,
@@ -59,4 +60,39 @@ export function appendBranch(
     y
   }
   return { nodes: [...nodes, created], created }
+}
+
+// 回答済みのノードを、回答のない下書きの参照元に加える。下書きにしか加えられない。
+// 下書きは、ほかのノードの参照元にならないので、循環はできない。
+export function addParent(nodes: GraphNode[], draftId: NodeId, sourceId: NodeId): GraphNode[] {
+  const source = nodes.find((node) => node.id === sourceId)
+  if (!source?.output) throw new Error('参照先の回答が見つかりません。')
+  const draft = nodes.find((node) => node.id === draftId)
+  if (!draft || draft.output) throw new Error('参照元を足せるのは、回答のない下書きだけです。')
+  if (draft.parents.includes(sourceId)) throw new Error('すでに接続されています。')
+  return nodes.map((node) =>
+    node.id === draftId ? { ...node, parents: [...node.parents, sourceId] } : node
+  )
+}
+
+// 出力ソケットから引いた線を、どこへ落としたかで、何が起きるか。
+// - 空白: 新しい下書きを、その位置に出す
+// - 別の回答: 二つの回答を参照元にする、新しい下書きを出す（合流）
+// - 下書き: その下書きの参照元に加える
+// 自分自身、すでに参照している下書き、生成中の下書きには落とせない（null）。
+export type WireDrop = { kind: 'new' } | { kind: 'merge' | 'connect'; target: NodeId }
+
+export function wireDrop(
+  nodes: GraphNode[],
+  sourceId: NodeId,
+  targetId: NodeId | null,
+  isBusy: (id: NodeId) => boolean
+): WireDrop | null {
+  if (targetId === null) return { kind: 'new' }
+  if (targetId === sourceId) return null
+  const target = nodes.find((node) => node.id === targetId)
+  if (!target) return null
+  if (target.output) return { kind: 'merge', target: target.id }
+  if (isBusy(target.id) || target.parents.includes(sourceId)) return null
+  return { kind: 'connect', target: target.id }
 }

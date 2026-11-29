@@ -1,7 +1,7 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import type { GenerationContext, GraphaitApi } from '../api/types'
 import { conversationPath, generationContext } from '../domain/conversation'
-import { appendBranch } from '../domain/graph'
+import { addParent, appendBranch, wireDrop, type WireDrop } from '../domain/graph'
 import { CARD_WIDTH, COLUMN_GAP, ROW_GAP, type Position } from '../domain/layout'
 import { restoreCheckpoints, type GraphNode, type ImportedFile, type NodeId } from '../domain/node'
 
@@ -55,8 +55,17 @@ export interface GraphState {
   // 選択を置き換え、新しく選んだノードが見える位置へ視点を寄せる。キー操作で選択を移すときに使う。
   focusNode: (id: NodeId) => void
   clearSelection: () => void
-  branch: (parentIds: NodeId[], instruction: string) => NodeId
+  branch: (parentIds: NodeId[], instruction: string, position?: Position) => NodeId
   addFile: (file: ImportedFile, position: Position) => void
+  // 回答済みのノードを、回答のない下書きの参照元に加える。
+  connect: (sourceId: NodeId, draftId: NodeId) => void
+  // 出力ソケットから引いた線を落としたときの結果を反映する。起きたことと、その対象のノードを返す。
+  // targetId が null なら空白。落とせない場所なら、何もせず null を返す。
+  dropWire: (
+    sourceId: NodeId,
+    targetId: NodeId | null,
+    position: Position
+  ) => { kind: WireDrop['kind']; id: NodeId } | null
   clearReveal: () => void
 }
 
@@ -297,14 +306,20 @@ export function createGraphStore(
       if (get().selection.length) set({ selection: [] })
     },
 
-    branch: (parentIds, instruction) => {
+    branch: (parentIds, instruction, position) => {
       const { nodes, heights } = get()
-      const { nodes: next, created } = appendBranch(nodes, parentIds, instruction, {
-        width: CARD_WIDTH,
-        gapX: COLUMN_GAP,
-        gapY: ROW_GAP,
-        heightOf: (id) => heights[id] ?? 0
-      })
+      const { nodes: next, created } = appendBranch(
+        nodes,
+        parentIds,
+        instruction,
+        {
+          width: CARD_WIDTH,
+          gapX: COLUMN_GAP,
+          gapY: ROW_GAP,
+          heightOf: (id) => heights[id] ?? 0
+        },
+        position
+      )
       set({ nodes: next, pendingReveal: created.id })
       return created.id
     },
@@ -323,6 +338,23 @@ export function createGraphStore(
         }
         return { nodes: [...state.nodes, node], selection: [id] }
       }),
+
+    connect: (sourceId, draftId) =>
+      set((state) => ({ nodes: addParent(state.nodes, draftId, sourceId) })),
+
+    dropWire: (sourceId, targetId, position) => {
+      const { nodes, pending } = get()
+      const drop = wireDrop(nodes, sourceId, targetId, (id) => pending.includes(id))
+      if (!drop) return null
+      if (drop.kind === 'new') {
+        return { kind: 'new', id: get().branch([sourceId], '', position) }
+      }
+      if (drop.kind === 'merge') {
+        return { kind: 'merge', id: get().branch([sourceId, drop.target], '') }
+      }
+      get().connect(sourceId, drop.target)
+      return { kind: 'connect', id: drop.target }
+    },
 
     clearReveal: () => set({ pendingReveal: null })
   }))
