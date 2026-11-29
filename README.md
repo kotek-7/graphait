@@ -23,7 +23,7 @@ flowchart TD
 
 ### 2. 注入コンテクストをマニュアル制御できる
 
-同じグラフでも、どの回答を選ぶかで、次の指示に添える履歴が変わります。
+AI はグラフで繋がっている作業履歴 (コンテクスト) だけを見ることができます。
 
 ```mermaid
 flowchart LR
@@ -34,7 +34,8 @@ flowchart LR
 
 ### 3. 確率論的な AI コーディングを、イミュータブルなモデルで決定論的に扱う
 
-同じ親から同じ指示を送っても、AI の回答は異なることがあります。それぞれを別のカードに記録するため、あとで B を選べば、そのときの回答を引き継げます。
+生成された回答は "そのコンテクストから生成した回答" として固定されます。
+AI の回答や成果物がどんなコンテクストから生成されたのかがすぐに分かります。
 
 ```mermaid
 flowchart LR
@@ -44,9 +45,11 @@ flowchart LR
 
 ## 哲学
 
+Graphait は、強力で Robust な哲学モデルによって構成されています。
+
 ### 1. ノードは `(Node(X), Result)` の tuple である
 
-`Node(X)` はコンテクストを受け取り、コンテクストを出力する関数です。ログインの例では、「セッション方式の案を出して」が引数 `X`、そのときに得た回答が `Result` です。B から作業を続けると、B に注入されたコンテクストに今回の `Result` を加えたものが、次のノードに渡ります。
+`Node(X)` はコンテクストを受け取り、コンテクストを出力する関数です。ログインの例では、「セッション方式の案を出して」が引数 `X`、そのときに得た回答が `Result` です。
 
 ```mermaid
 flowchart LR
@@ -59,9 +62,12 @@ flowchart LR
 
 B の回答を開いたとき、そこに至る経路を上にたどれば、なぜその回答が出たかを読み返せます。
 
-```text
-A ┬─ B　セッション方式   ← B の履歴は A → B
-  └─ C　JWT 方式          ← C の履歴は A → C
+```mermaid
+flowchart LR
+  A["A　ログインの要件"] --> B["B　セッション方式"]
+  B --> AB["B の履歴：A → B"]
+  A --> C["C　JWT 方式"]
+  C --> AC["C の履歴：A → C"]
 ```
 
 枝ごとに分かれるのは会話の履歴です。エージェントが編集する作業ファイルは共有されます。
@@ -70,58 +76,79 @@ A ┬─ B　セッション方式   ← B の履歴は A → B
 
 B の生成後に C の案も使いたくなったら、B と C を親に持つ D を作ります。B の指示・回答・参照元は、生成時のまま残ります。
 
-| | 参照元 | 記録される結果 |
-| --- | --- | --- |
-| 確定済みの B | A | セッション方式の案 |
-| 新しく作る D | B と C | 両案を踏まえた採用方針 |
+```mermaid
+flowchart TD
+  A["A　要件"] --> B["B　確定済みの回答"]
+  A --> C["C　別の案"]
+  B -->|"B を引き継ぐ"| D["D　両案を踏まえた新しい回答"]
+  C -->|"C も選ぶ"| D
+```
 
 ## ノードと接続
 
 矢印は、親の出力コンテクストを子に渡す操作です。引数も、指定した値を `Result` とする定数ノードとして扱います。たとえば B が受け取るのは、A の履歴と「セッション方式の案を出して」という指示です。
 
-| 操作 | グラフでの指定 | 次の生成で使うもの |
-| --- | --- | --- |
-| 合流 | B と C を親にする | A → B → C → 今回の指示 |
-| 再生成 | A から B と同じ指示を再送する | A → 同じ指示。B と並ぶ新しい回答 B′ ができます。 |
-| 再言及 | B の続きを作るとき、その祖先 A も直接選ぶ | A → B → **A の指示と回答を再掲** → 今回の指示 |
+```mermaid
+flowchart LR
+  M["B と C を選ぶ"] -->|"合流"| MH["A → B → C → 今回の指示"]
+  R["A から同じ指示を送る"] -->|"再生成"| RH["A → 同じ指示 → 新しい回答 B′"]
+  P["B と祖先 A を選ぶ"] -->|"再言及"| PH["A → B → A を再掲 → 今回の指示"]
+```
 
 ## グラフ上での操作
 
 回答を読む場所と、次の操作をする場所は同じカードです。どの回答が対象かは入力欄やボタンの位置で、何を引き継いだかは接続線で分かります。
 
-| 操作の型 | カード上の操作 | 画面に現れるもの |
-| --- | --- | --- |
-| 引数付きの操作 `Node(X)` | 親の回答の下に新しい指示を書き、<kbd>Enter</kbd> を押す | 親につながった子カードと、その指示への回答 |
-| 引数のない固定操作 `Node()` | D の「設計文書を作成」を押す | D に至る経路が光り、D 専用の設計文書が開く |
+```mermaid
+flowchart LR
+  D["D　回答カード"] -->|"Node(X)"| Q["新しい指示を入力"]
+  Q -->|"Enter"| N["D に続く回答"]
+  D -->|"Node()"| F["設計文書を作成"]
+  F -->|"経路が光る"| O["D の履歴から作った設計文書"]
+```
 
 設計文書は、その回答までの確定した履歴と一対一に対応します。同じ回答から開けば、いつでも作成時の本文を読めます。
 
 ## インストール
 
-[GitHub Releases](https://github.com/kotek-7/graphait/releases) の **Assets** から、端末に合うファイルを選びます。更新するときは、新しいバージョンのファイルを同じ手順でインストールします。
+[最新リリース](https://github.com/kotek-7/graphait/releases/latest)の **Assets** から、お使いの OS に合うインストーラーをダウンロードできます。
 
-| OS | 配布ファイル |
-| --- | --- |
-| macOS | `.dmg` を開き、Graphait を「アプリケーション」に移します。`universal` は Apple Silicon と Intel Mac の両方で使えます。 |
-| Windows | CPU に合う `x64-setup.exe` または `arm64-setup.exe` を開きます。 |
-| Linux | Debian・Ubuntu 系は `.deb`、Fedora 系は `.rpm` をパッケージ管理ツールで開きます。 |
+### macOS
 
-**Homebrew** を使う場合、インストールは `brew install --cask kotek-7/tap/graphait`、更新は `brew upgrade --cask graphait` です。
+`universal.dmg` を開き、Graphait を「アプリケーション」にドラッグします。Apple Silicon と Intel Mac の両方で使えます。
 
-**Scoop** を使う場合は、最初に配布元を登録してからインストールします。更新は `scoop update`、`scoop update graphait` の順に実行します。
+Homebrew を使う場合：
+
+```sh
+brew install --cask kotek-7/tap/graphait
+```
+
+### Windows
+
+通常の Windows PC では `x64-setup.exe`、Arm 版 Windows では `arm64-setup.exe` をダウンロードして実行します。
+
+Scoop を使う場合：
 
 ```powershell
 scoop bucket add kotek-7 https://github.com/kotek-7/scoop-bucket
 scoop install kotek-7/graphait
 ```
 
-**Debian・Ubuntu** で GitHub CLI を使う場合は、空のディレクトリで次を実行します。`TAG` には、Assets にパッケージがあるリリースのタグを指定してください。
+### Linux
+
+**Debian / Ubuntu**：`dpkg --print-architecture` で表示されるアーキテクチャ（`amd64` または `arm64`）の `.deb` をダウンロードします。そのファイルだけを置いたディレクトリで実行してください。
 
 ```sh
-TAG=v0.5.0
-gh release download "$TAG" -R kotek-7/graphait --pattern "graphait_*_$(dpkg --print-architecture).deb"
 sudo apt install ./graphait_*.deb
 ```
+
+**Fedora**：お使いのアーキテクチャの `.rpm` をダウンロードし、そのファイルだけを置いたディレクトリで実行してください。
+
+```sh
+sudo dnf install ./graphait-*.rpm
+```
+
+Linux で更新するときは、新しいパッケージをダウンロードして同じ手順でインストールします。
 
 ## 最初の作業
 
