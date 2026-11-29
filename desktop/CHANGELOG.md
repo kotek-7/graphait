@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.5](https://github.com/kotek-7/graphait/compare/v0.7.4...v0.7.5) (2026-11-29)
+
+
+### Bug Fixes
+
+* 初回サンプルを廃止し、README で Graphait の設計原則を図解 ([#45](https://github.com/kotek-7/graphait/issues/45)) ([27f24b5](https://github.com/kotek-7/graphait/commit/27f24b54d5169ddb9dc842c1cdf5813f6ad2f745))
+
 ## [0.7.4](https://github.com/kotek-7/graphait/compare/v0.7.3...v0.7.4) (2026-11-29)
 
 
