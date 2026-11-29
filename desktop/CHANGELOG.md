@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.9.0](https://github.com/kotek-7/graphait/compare/v0.8.0...v0.9.0) (2026-11-29)
+
+
+### Features
+
+* カードから詳細を開き、グラフ倍率に合わせて表示する ([a5e4c3e](https://github.com/kotek-7/graphait/commit/a5e4c3ea8c2102a11ae38e35004086512e656dd8))
+* カードをクリックして詳細を開く ([7b05e67](https://github.com/kotek-7/graphait/commit/7b05e67d3f9d54b4ee790b5d170822a4bf9065ff))
+* 拡大ビューの文字と枠をグラフ倍率と画面幅に合わせる ([f3478ce](https://github.com/kotek-7/graphait/commit/f3478ce0537043f7faea7c2b0dd5b4edc26cd984))
+
+
+### Bug Fixes
+
+* 次の指示の入力欄とアイコンの視認性を改善 ([1638cd9](https://github.com/kotek-7/graphait/commit/1638cd9511560dd126e618efbfddc8b47c8a81a9))
+
 ## [0.8.0](https://github.com/kotek-7/graphait/compare/v0.7.14...v0.8.0) (2026-11-29)
 
 
