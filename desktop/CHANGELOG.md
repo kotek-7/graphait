@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/kotek-7/graphait/compare/v0.13.0...v0.14.0) (2026-11-29)
+
+
+### Features
+
+* 設計書から実装を生成して成果物をノードに保存する ([6882dcf](https://github.com/kotek-7/graphait/commit/6882dcf04c11e609e7c54aa3be46250a2e024491))
+
 ## [0.13.0](https://github.com/kotek-7/graphait/compare/v0.12.1...v0.13.0) (2026-11-29)
 
 
