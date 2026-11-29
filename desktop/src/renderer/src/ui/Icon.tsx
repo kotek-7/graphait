@@ -1,6 +1,7 @@
 // 旧版のアイコン定義。意味は文章ではなく形で伝える。
 const glyphs = {
   chevronDown: 'M6 9l6 6 6-6',
+  edit: 'M4 16L16 4l4 4L8 20l-5 1zM14 6l4 4',
   settings:
     'M3 7h5m4 0h9M3 17h10m4 0h4M12 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0m5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
   check: 'M4 12l5 5L20 6',

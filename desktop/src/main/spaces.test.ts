@@ -175,3 +175,31 @@ it('旧形式の Claude 履歴をノードから移し、再起動や遅延書�
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+it('Space の名前だけを更新し、再起動後も選択とノードを復元する', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'graphait-rename-'))
+  const file = join(dir, 'spaces.sqlite')
+  let db = new SpaceDatabase(file)
+  try {
+    const selected = db.list().selected
+    const before = db.load(selected)
+    const other = db.create('別の Space')
+    db.rename(other.id, '同じ名前')
+    expect(db.rename(selected, '  同じ名前  ')).toEqual({ id: selected, name: '同じ名前' })
+    expect(() => db.rename(selected, '　')).toThrow('Space 名')
+    expect(() => db.rename('missing', '新しい名前')).toThrow('見つかりません')
+    db.close()
+    db = new SpaceDatabase(file)
+    expect(db.list()).toEqual({
+      selected,
+      spaces: [
+        { id: selected, name: '同じ名前' },
+        { id: other.id, name: '同じ名前' }
+      ]
+    })
+    expect(db.load(selected)).toEqual(before)
+  } finally {
+    db.close()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
