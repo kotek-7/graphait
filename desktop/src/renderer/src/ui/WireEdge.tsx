@@ -48,10 +48,17 @@ export function WireEdge({
 
   return (
     <>
+      {/* 「×」が出ている間は、線がボタンの上に重なって、押せなくなる。線の当たり判定をなくし、
+          クリックがボタンに届くようにする。線の選択は、余白を押すか Esc で外せる。 */}
       <BaseEdge
         path={path}
-        interactionWidth={24}
-        style={{ ...style, ...(picked ? { stroke: 'var(--color-accent)', strokeWidth: 4 } : {}) }}
+        interactionWidth={picked ? 0 : 24}
+        style={{
+          ...style,
+          ...(picked
+            ? { stroke: 'var(--color-accent)', strokeWidth: 4, pointerEvents: 'none' as const }
+            : {})
+        }}
       />
       {picked && data && (
         <EdgeLabelRenderer>
