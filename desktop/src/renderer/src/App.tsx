@@ -33,12 +33,17 @@ function App({ spaces: initialList, initial }: Props): React.JSX.Element {
     []
   )
 
-  async function switchSpace(target: { id: string } | { name: string }): Promise<boolean> {
+  async function updateSpace(target: { id: string } | { name: string } | Space): Promise<boolean> {
     if (switching.current) return false
     switching.current = true
     setBusy(true)
     setError('')
     try {
+      if ('id' in target && 'name' in target) {
+        const renamed = await window.spaces.rename(target.id, target.name)
+        setSpaces((list) => list.map((space) => (space.id === renamed.id ? renamed : space)))
+        return true
+      }
       let id: string
       if ('name' in target) {
         const created = await window.spaces.create(target.name)
@@ -63,7 +68,7 @@ function App({ spaces: initialList, initial }: Props): React.JSX.Element {
     <SpaceContext.Provider key={session.id} value={session}>
       <ReactFlowProvider>
         <div className="flex h-full flex-col">
-          <AppHeader spaces={spaces} busy={busy} error={error} switchSpace={switchSpace} />
+          <AppHeader spaces={spaces} busy={busy} error={error} updateSpace={updateSpace} />
           <main className="relative min-h-0 flex-1">
             <GraphCanvas />
           </main>

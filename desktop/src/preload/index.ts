@@ -46,6 +46,7 @@ const spaces: SpacesApi = {
   revealFile: (path) => ipcRenderer.invoke('spaces:reveal-file', path),
   list: () => ipcRenderer.invoke('spaces:list'),
   create: (name) => ipcRenderer.invoke('spaces:create', name),
+  rename: (id, name) => ipcRenderer.invoke('spaces:rename', id, name),
   select: (id) => ipcRenderer.invoke('spaces:select', id),
   load: (id) => ipcRenderer.invoke('spaces:load', id),
   apply: (id, changes) => ipcRenderer.invoke('spaces:apply', id, changes),
