@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.15.0](https://github.com/kotek-7/graphait/compare/v0.14.0...v0.15.0) (2026-11-29)
+
+
+### Features
+
+* 保存場所を開く操作をフォルダーアイコンで表示 ([#91](https://github.com/kotek-7/graphait/issues/91)) ([51cc356](https://github.com/kotek-7/graphait/commit/51cc356f939877fc1e48bf5bcc9830f40da927eb))
+
+
+### Bug Fixes
+
+* let the cut button receive clicks over a selected wire ([#92](https://github.com/kotek-7/graphait/issues/92)) ([d0b511c](https://github.com/kotek-7/graphait/commit/d0b511c47c272fa79ccbcf359908f399d4e7cac4))
+* フッターの疑問符を他のアイコンと同じサイズと線幅にそろえる ([#93](https://github.com/kotek-7/graphait/issues/93)) ([03bf53f](https://github.com/kotek-7/graphait/commit/03bf53f8baee706ad3823d28dd916235b93450c8))
+
 ## [0.14.0](https://github.com/kotek-7/graphait/compare/v0.13.0...v0.14.0) (2026-11-29)
 
 
