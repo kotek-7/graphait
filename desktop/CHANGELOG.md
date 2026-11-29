@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.17.2](https://github.com/kotek-7/graphait/compare/v0.17.1...v0.17.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* 会話と設計文書の生成では調査・検証に限って作業するよう指示する ([ddc4c4e](https://github.com/kotek-7/graphait/commit/ddc4c4e8dd799aa3017b51a9556cc3cd466e3a27))
+* 会話と設計文書の生成では調査・検証に限って作業するよう指示する ([8c24c0c](https://github.com/kotek-7/graphait/commit/8c24c0c70f6efaaa1286c51f03ff3316ddab1ab8))
+
 ## [0.17.1](https://github.com/kotek-7/graphait/compare/v0.17.0...v0.17.1) (2026-11-29)
 
 
