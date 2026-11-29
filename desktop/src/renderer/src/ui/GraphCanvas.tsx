@@ -8,13 +8,18 @@ import {
   useReactFlow,
   useViewportStore,
   type Edge,
+  type OnConnectEnd,
+  type OnConnectStart,
   type OnNodesChange
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
+import { focusAfterRender } from '../commands/focus'
+import { wireDrop } from '../domain/graph'
 import { CARD_WIDTH, COLUMN_GAP, ROW_GAP, layoutByDepth } from '../domain/layout'
 import type { GraphNode, NodeId } from '../domain/node'
 import { useGraphStore, useSpace } from '../persistence'
 import { ChatNodeCard, type ChatFlowNode } from './ChatNodeCard'
+import { ConnectionPreview } from './ConnectionPreview'
 import { documentNodes } from './documentNodes'
 import { DocumentNodeCard, type DocumentFlowNode } from './DocumentNodeCard'
 import { useFileDrop } from './useFileDrop'
@@ -22,6 +27,8 @@ import { MergeBar } from './MergeBar'
 import { SaveStatus } from './SaveStatus'
 import { createDeviceDetector } from './inputDevice'
 import { revealViewport, zoomAt } from './viewport'
+import { nodeAt, pointOf } from './wire'
+import { useWireStore } from './wireStore'
 import { wheelAction } from './wheel'
 
 const nodeTypes = { chat: ChatNodeCard, document: DocumentNodeCard }
@@ -122,12 +129,53 @@ export function GraphCanvas(): React.JSX.Element {
     }
   }, [graphStore, route])
   const initialized = useNodesInitialized()
-  const { fitView, getViewport, setViewport } = useReactFlow()
+  const { fitView, getViewport, setViewport, screenToFlowPosition } = useReactFlow()
   const width = useViewportStore((state) => state.width)
   const height = useViewportStore((state) => state.height)
   const laidOut = useRef(false)
   const press = useRef<{ x: number; y: number } | null>(null)
   const container = useRef<HTMLDivElement>(null)
+  const stopTracking = useRef<(() => void) | null>(null)
+
+  // 出力ソケットから線を引き始めたら、ポインターの下のカードを追って、落としたときに起きることを予告する。
+  const onConnectStart = useCallback<OnConnectStart>(
+    (_event, { nodeId }) => {
+      if (nodeId === null) return
+      const source = Number(nodeId)
+      const { set } = useWireStore.getState()
+      set({ source, target: null, kind: 'new' })
+      const track = (event: PointerEvent): void => {
+        const hit = nodeAt(event.clientX, event.clientY)
+        if (hit === 'ignore') return set({ source, target: null, kind: null })
+        const { nodes, pending } = graphStore.getState()
+        const drop = wireDrop(nodes, source, hit, (id) => pending.includes(id))
+        set({ source, target: hit, kind: drop?.kind ?? null })
+      }
+      window.addEventListener('pointermove', track)
+      stopTracking.current = () => window.removeEventListener('pointermove', track)
+    },
+    [graphStore]
+  )
+
+  // 線を落とした場所で、新しいカードを出す（空白）、合流する（別の回答）、下書きに接続する（下書き）。
+  // 新しく出した下書きは、すぐ書き始められるよう、入力欄にフォーカスを移す。
+  const onConnectEnd = useCallback<OnConnectEnd>(
+    (event, { fromNode }) => {
+      stopTracking.current?.()
+      stopTracking.current = null
+      useWireStore.getState().set(null)
+      if (!fromNode || fromNode.type !== 'chat') return
+      const point = pointOf(event)
+      const hit = nodeAt(point.x, point.y)
+      if (hit === 'ignore') return
+      const flow = screenToFlowPosition(point)
+      const result = graphStore
+        .getState()
+        .dropWire(Number(fromNode.id), hit, { x: flow.x - CARD_WIDTH / 2, y: flow.y })
+      if (result && result.kind !== 'connect') focusAfterRender(result.id)
+    },
+    [graphStore, screenToFlowPosition]
+  )
 
   const onNodesChange = useCallback<OnNodesChange<ChatFlowNode | DocumentFlowNode>>(
     (changes) => {
@@ -275,7 +323,11 @@ export function GraphCanvas(): React.JSX.Element {
       }}
       minZoom={0.2}
       maxZoom={2}
-      nodesConnectable={false}
+      nodesConnectable
+      isValidConnection={() => false}
+      connectionLineComponent={ConnectionPreview}
+      onConnectStart={onConnectStart}
+      onConnectEnd={onConnectEnd}
       deleteKeyCode={null}
       disableKeyboardA11y
       panActivationKeyCode={null}
