@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.8](https://github.com/kotek-7/graphait/compare/v0.7.7...v0.7.8) (2026-11-29)
+
+
+### Bug Fixes
+
+* include [#51](https://github.com/kotek-7/graphait/issues/51) in the desktop release ([2745f85](https://github.com/kotek-7/graphait/commit/2745f85c94ec8849d41cfb1131db7a4dbc8f22de))
+
 ## [0.7.7](https://github.com/kotek-7/graphait/compare/v0.7.6...v0.7.7) (2026-11-29)
 
 
