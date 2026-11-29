@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.13.0](https://github.com/kotek-7/graphait/compare/v0.12.1...v0.13.0) (2026-11-29)
+
+
+### Features
+
+* delete drafts and cut wires into drafts ([#88](https://github.com/kotek-7/graphait/issues/88)) ([e0453a8](https://github.com/kotek-7/graphait/commit/e0453a80be6fe39a3bb189c05422a479485d1c26))
+* scroll long card text while the pointer is over the card ([#86](https://github.com/kotek-7/graphait/issues/86)) ([de41fe4](https://github.com/kotek-7/graphait/commit/de41fe41ecdd3f80062d19728f39a288dda30d4d))
+* Space 一覧から名前を変更する ([#85](https://github.com/kotek-7/graphait/issues/85)) ([78f325d](https://github.com/kotek-7/graphait/commit/78f325dad82a18298586b653e563be22356523b5))
+
 ## [0.12.1](https://github.com/kotek-7/graphait/compare/v0.12.0...v0.12.1) (2026-11-29)
 
 
