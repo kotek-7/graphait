@@ -457,3 +457,25 @@ it('並行生成中の回答と文書をノードから分離し、失敗と完�
   expect(store.getState().documentPreviews).toEqual({})
   expect(store.getState().nodes[3].artifact?.markdown).toBe('# 完成')
 })
+
+it('取り込んだファイルをドロップ位置に置き、サムネイルを含めず次の指示に渡す', async () => {
+  const generate = vi.fn<GraphaitApi['generate']>().mockResolvedValue({
+    output: '回答',
+    checkpoint: { agent: 'codex', threadId: 'thread', turnId: 'turn' }
+  })
+  const store = createGraphStore([], { generate, createArtifact: vi.fn() })
+  const file = {
+    name: 'notes.txt',
+    path: '/attachments/file-1/notes.txt',
+    size: 4,
+    text: 'memo',
+    preview: 'preview'
+  }
+  store.getState().addFile(file, { x: -20, y: 100 })
+  expect(store.getState().nodes[0]).toMatchObject({ id: 1, x: -20, y: 100, parents: [], file })
+  const child = store.getState().branch([1], '要約して')
+  await store.getState().generate(child)
+  const [turn] = generate.mock.calls[0][0].context
+  expect(turn).toMatchObject({ id: 1, source: 'file' })
+  expect(JSON.parse(turn.output)).toEqual({ file: 'notes.txt', path: file.path, text: 'memo' })
+})

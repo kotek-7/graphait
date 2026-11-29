@@ -3,7 +3,7 @@ import type { GenerationContext, GraphaitApi } from '../api/types'
 import { conversationPath, generationContext } from '../domain/conversation'
 import { appendBranch } from '../domain/graph'
 import { CARD_WIDTH, COLUMN_GAP, ROW_GAP, type Position } from '../domain/layout'
-import { restoreCheckpoints, type GraphNode, type NodeId } from '../domain/node'
+import { restoreCheckpoints, type GraphNode, type ImportedFile, type NodeId } from '../domain/node'
 
 export interface GraphState {
   nodes: GraphNode[]
@@ -56,6 +56,7 @@ export interface GraphState {
   focusNode: (id: NodeId) => void
   clearSelection: () => void
   branch: (parentIds: NodeId[], instruction: string) => NodeId
+  addFile: (file: ImportedFile, position: Position) => void
   clearReveal: () => void
 }
 
@@ -307,6 +308,21 @@ export function createGraphStore(
       set({ nodes: next, pendingReveal: created.id })
       return created.id
     },
+
+    addFile: (file, position) =>
+      set((state) => {
+        const id = Math.max(0, ...state.nodes.map((node) => node.id)) + 1
+        const output = JSON.stringify({ file: file.name, path: file.path, text: file.text })
+        const node: GraphNode = {
+          id,
+          parents: [],
+          ...position,
+          file,
+          instruction: file.name,
+          output
+        }
+        return { nodes: [...state.nodes, node], selection: [id] }
+      }),
 
     clearReveal: () => set({ pendingReveal: null })
   }))

@@ -6,7 +6,7 @@ import type {
   ArtifactOutput
 } from '../renderer/src/api/types'
 import type { Change } from '../renderer/src/persistence/repository'
-import type { GraphNode } from '../renderer/src/domain/node'
+import type { GraphNode, ImportedFile } from '../renderer/src/domain/node'
 
 export interface SpaceGenerationApi {
   generate(
@@ -26,6 +26,8 @@ export interface Space {
   name: string
 }
 export interface SpacesApi {
+  importFile(file: File): Promise<ImportedFile>
+  revealFile(path: string): Promise<void>
   list(): Promise<{ spaces: Space[]; selected: string }>
   create(name: string): Promise<Space>
   select(id: string): Promise<void>

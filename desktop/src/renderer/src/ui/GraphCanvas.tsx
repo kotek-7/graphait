@@ -3,6 +3,7 @@ import {
   Background,
   BackgroundVariant,
   ReactFlow,
+  Panel,
   useNodesInitialized,
   useReactFlow,
   useViewportStore,
@@ -16,6 +17,7 @@ import { useGraphStore, useSpace } from '../persistence'
 import { ChatNodeCard, type ChatFlowNode } from './ChatNodeCard'
 import { documentNodes } from './documentNodes'
 import { DocumentNodeCard, type DocumentFlowNode } from './DocumentNodeCard'
+import { useFileDrop } from './useFileDrop'
 import { MergeBar } from './MergeBar'
 import { SaveStatus } from './SaveStatus'
 import { createDeviceDetector } from './inputDevice'
@@ -73,6 +75,7 @@ function toEdges(
 
 export function GraphCanvas(): React.JSX.Element {
   const { store: graphStore } = useSpace()
+  const { onDrop, onDragOver, dropError } = useFileDrop()
   const graph = useGraphStore((state) => state.nodes)
   const heights = useGraphStore((state) => state.heights)
   const selection = useGraphStore((state) => state.selection)
@@ -244,6 +247,8 @@ export function GraphCanvas(): React.JSX.Element {
       edges={edges}
       nodeTypes={nodeTypes}
       onNodesChange={onNodesChange}
+      onDragOver={onDragOver}
+      onDrop={onDrop}
       onPointerDownCapture={(event) => {
         press.current = { x: event.clientX, y: event.clientY }
       }}
@@ -282,6 +287,13 @@ export function GraphCanvas(): React.JSX.Element {
       selectionOnDrag
     >
       <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} color="var(--color-grid)" />
+      {dropError && (
+        <Panel position="top-center">
+          <div role="alert" className="rounded bg-card p-2 text-error">
+            {dropError}
+          </div>
+        </Panel>
+      )}
       <MergeBar />
       <SaveStatus />
     </ReactFlow>

@@ -14,6 +14,15 @@ export interface ChatNode {
   parents: NodeId[]
   instruction: string
   output: string
+  file?: ImportedFile
+}
+
+export interface ImportedFile {
+  name: string
+  size: number
+  path: string
+  text?: string
+  preview?: string
 }
 
 // グラフ上のノード。設計文書は、そのノードに至る履歴と一対一に対応する。

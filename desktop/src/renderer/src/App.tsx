@@ -25,6 +25,7 @@ function App({ spaces: initialList, initial }: Props): React.JSX.Element {
   useEffect(
     () =>
       window.spaces.onClose(async () => {
+        await Promise.all([...sessions.current.values()].flatMap((s) => [...s.imports]))
         const queues = [...sessions.current.values()].map((s) => s.queue)
         await Promise.all(queues.map((q) => q.flush()))
         return queues.every((q) => q.status() === 'idle')

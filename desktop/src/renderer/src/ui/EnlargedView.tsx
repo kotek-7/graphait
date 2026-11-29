@@ -4,6 +4,7 @@ import { CARD_WIDTH } from '../domain/layout'
 import { useGraphStore } from '../persistence'
 import { Answer } from './Answer'
 import { DocumentContent } from './DocumentControls'
+import { FileContent } from './FileContent'
 import { FollowUp } from './FollowUp'
 import { Icon } from './Icon'
 import { ghostButtonClass } from './styles'
@@ -68,10 +69,16 @@ export function EnlargedView(): React.JSX.Element {
               <DocumentContent node={node} />
             ) : (
               <>
-                <p className="border-b border-divider pb-2.5 text-[0.87em] leading-[1.55] font-medium whitespace-pre-wrap text-ink-question">
-                  {node.instruction}
-                </p>
-                <Answer source={node.output || preview || ''} label="AI の回答" />
+                {node.file ? (
+                  <FileContent file={node.file} />
+                ) : (
+                  <>
+                    <p className="border-b border-divider pb-2.5 text-[0.87em] leading-[1.55] font-medium whitespace-pre-wrap text-ink-question">
+                      {node.instruction}
+                    </p>
+                    <Answer source={node.output || preview || ''} label="AI の回答" />
+                  </>
+                )}
                 <FollowUp node={node} onSent={() => enlarge(null)} />
               </>
             )}

@@ -4,6 +4,7 @@ import type { GraphNode } from '../domain/node'
 import { useGraphStore } from '../persistence'
 import { Answer } from './Answer'
 import { DraftEditor } from './DraftEditor'
+import { FileContent } from './FileContent'
 import { FollowUp } from './FollowUp'
 import { Icon } from './Icon'
 import { ReadingPreview } from './ReadingPreview'
@@ -74,7 +75,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           }`}
         >
           <Icon
-            name={busy ? 'wait' : 'prompt'}
+            name={chat.file ? 'document' : busy ? 'wait' : 'prompt'}
             className={`size-3.5 text-ink-question ${busy ? 'animate-spin motion-reduce:animate-none' : ''}`}
           />
           <small className="font-mono text-[11px] tracking-[0.08em] font-semibold text-ink-question tabular-nums">
@@ -94,7 +95,15 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           )}
         </header>
         <div className="flex flex-col gap-3 p-[13px]">
-          {draft ? (
+          {chat.file ? (
+            <ReadingPreview
+              maxHeight={320}
+              label="ファイルの詳細を開く"
+              onExpand={() => enlarge(chat.id)}
+            >
+              <FileContent file={chat.file} />
+            </ReadingPreview>
+          ) : draft ? (
             <DraftEditor node={chat} busy={busy} />
           ) : (
             <ReadingPreview
@@ -107,7 +116,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
               </p>
             </ReadingPreview>
           )}
-          {answer && (
+          {!chat.file && answer && (
             <ReadingPreview
               maxHeight={320}
               label="回答の続きを読む"
