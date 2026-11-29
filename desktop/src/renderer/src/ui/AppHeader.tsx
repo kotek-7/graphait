@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import type { Space } from '../../../preload/spaces'
 import { useSpace } from '../persistence'
+import { Icon } from './Icon'
 import { AgentSettings } from './AgentSettings'
 import { fieldClass, buttonClass } from './styles'
 
@@ -33,11 +34,12 @@ export function AppHeader({ spaces, busy, error, switchSpace }: Props): React.JS
         /
       </span>
       <button
-        className="max-w-[45vw] truncate"
+        className="inline-flex min-w-0 max-w-[45vw] items-center gap-1"
         popoverTarget="space-list"
         title="Space を切り替える"
       >
-        {spaces.find((space) => space.id === id)?.name} <span aria-hidden="true">⌄</span>
+        <span className="truncate">{spaces.find((space) => space.id === id)?.name}</span>
+        <Icon name="chevronDown" className="size-3.5" />
       </button>
       <div
         ref={popover}

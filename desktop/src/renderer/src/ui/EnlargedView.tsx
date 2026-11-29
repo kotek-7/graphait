@@ -50,7 +50,7 @@ export function EnlargedView(): React.JSX.Element {
               name={isDocument ? 'document' : 'prompt'}
               className="size-3.5 text-ink-question"
             />
-            <small className="font-mono text-[11px] tracking-[0.08em] font-semibold text-ink-question tabular-nums">
+            <small className="ui-digits font-mono text-[11px] tracking-[0.08em] font-semibold text-ink-question tabular-nums">
               #{String(node.id).padStart(2, '0')}
             </small>
             {isDocument && <span className="text-xs text-document">設計文書</span>}
