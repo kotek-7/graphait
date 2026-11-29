@@ -2,7 +2,8 @@ import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron'
 import { SpaceDatabase } from './spaces'
 import { loadAgentSettings } from './agentSettings'
 import type { AgentName } from '../preload/settings'
-import { join } from 'path'
+import { dirname, join, resolve } from 'node:path'
+import { importFile } from './fileImport'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import { closeCodex, codexAgent } from './codex'
 import icon from '../../resources/icon.png?asset'
@@ -81,6 +82,13 @@ app.whenReady().then(async () => {
       return handler(...(args as T))
     })
   }
+  const files = join(app.getPath('userData'), 'attachments')
+  handle('spaces:import-file', (source: string) => importFile(files, source))
+  handle('spaces:reveal-file', (path: string) => {
+    if (dirname(dirname(resolve(path))) !== files)
+      throw new Error('取り込んだファイルを選んでください。')
+    shell.showItemInFolder(path)
+  })
   handle('spaces:list', () => db().list())
   handle('spaces:create', (name: string) => db().create(name))
   handle('spaces:select', (id: string) => db().select(id))

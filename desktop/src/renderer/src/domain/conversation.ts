@@ -6,6 +6,7 @@ export interface Turn {
   parents: NodeId[]
   instruction: string
   output: string
+  source?: 'file'
 }
 
 // 明示的に選ばれた祖先の回答の再掲。
@@ -13,6 +14,7 @@ export interface Mention {
   mention: NodeId
   instruction: string
   output: string
+  source?: 'file'
 }
 
 export type ContextItem = Turn | Mention
@@ -39,6 +41,7 @@ export function mergedConversation(sources: ChatNode[], lookup: Lookup): Turn[] 
       id: node.id,
       parents: [...node.parents],
       instruction: node.instruction,
+      ...(node.file ? { source: 'file' as const } : {}),
       output: node.output
     })
   }
@@ -54,6 +57,11 @@ export function generationContext(sources: ChatNode[], lookup: Lookup): ContextI
   const ancestorIds = new Set(history.flatMap((turn) => turn.parents))
   const mentions: Mention[] = sources
     .filter((node) => ancestorIds.has(node.id))
-    .map((node) => ({ mention: node.id, instruction: node.instruction, output: node.output }))
+    .map((node) => ({
+      mention: node.id,
+      ...(node.file ? { source: 'file' as const } : {}),
+      instruction: node.instruction,
+      output: node.output
+    }))
   return [...history, ...mentions]
 }

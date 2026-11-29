@@ -11,10 +11,11 @@ export async function openSpace(id: string): Promise<SpaceSession> {
   const store = createGraphStore(saved.nodes, spaceApi(id, queue))
   store.setState({ needsLayout: saved.needsLayout })
   attachPersistence(store, queue)
-  return { id, store, queue }
+  return { id, store, queue, imports: new Set() }
 }
 
 export interface SpaceSession {
+  imports: Set<Promise<void>>
   id: string
   store: ReturnType<typeof createGraphStore>
   queue: ReturnType<typeof createWriteQueue>

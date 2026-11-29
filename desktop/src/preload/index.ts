@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { SettingsApi } from './settings'
 import type { SpacesApi, SpaceGenerationApi } from './spaces'
 import type { GenerateOutput, ArtifactOutput, PreviewListener } from '../renderer/src/api/types'
@@ -38,6 +38,8 @@ const settings: SettingsApi = {
 contextBridge.exposeInMainWorld('settings', settings)
 
 const spaces: SpacesApi = {
+  importFile: (file) => ipcRenderer.invoke('spaces:import-file', webUtils.getPathForFile(file)),
+  revealFile: (path) => ipcRenderer.invoke('spaces:reveal-file', path),
   list: () => ipcRenderer.invoke('spaces:list'),
   create: (name) => ipcRenderer.invoke('spaces:create', name),
   select: (id) => ipcRenderer.invoke('spaces:select', id),

@@ -54,6 +54,10 @@ async function contextItems(
       items.push(message('user', '今回明示的に参照する過去の指示と回答：\n' + JSON.stringify(item)))
       continue
     }
+    if (item.source === 'file') {
+      items.push(message('user', '添付ファイル：\n' + item.output))
+      continue
+    }
     items.push(message('user', item.instruction))
     if (item.codex) {
       let cursor: string | null = null
