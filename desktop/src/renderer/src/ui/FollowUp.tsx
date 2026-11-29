@@ -3,6 +3,7 @@ import { useGraphStore } from '../persistence'
 import { DocumentButton } from './DocumentControls'
 import { Icon } from './Icon'
 import { buttonClass, fieldClass } from './styles'
+import { Tooltip } from './Tooltip'
 
 // 回答の下に次の指示を書き、Enter で子ノードを足して回答を生成する。回答が届くまでは入力できない。
 // 左の数字は参照する回答の件数。右の選択ボタンは、ほかの回答も参照元に選んで子を作る（合流）。
@@ -69,18 +70,19 @@ export function FollowUp({
         )}
       </div>
       {!disabled && (
-        <button
-          type="button"
-          title="ほかの回答を選んで引き継ぐ"
-          aria-label="ほかの回答を選んで引き継ぐ"
-          className={`nodrag size-9 shrink-0 p-0! ${buttonClass}`}
-          onClick={() => {
-            startMerge(node.id)
-            onSent?.()
-          }}
-        >
-          <Icon name="pickSources" />
-        </button>
+        <Tooltip label="マージ">
+          <button
+            type="button"
+            aria-label="マージ"
+            className={`nodrag size-9 shrink-0 p-0! ${buttonClass}`}
+            onClick={() => {
+              startMerge(node.id)
+              onSent?.()
+            }}
+          >
+            <Icon name="pickSources" />
+          </button>
+        </Tooltip>
       )}
       {!disabled && <DocumentButton node={node} />}
     </div>

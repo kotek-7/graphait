@@ -9,6 +9,7 @@ import { FollowUp } from './FollowUp'
 import { Icon } from './Icon'
 import { ReadingPreview } from './ReadingPreview'
 import { ghostButtonClass } from './styles'
+import { Tooltip } from './Tooltip'
 
 export type ChatFlowNode = Node<{ chat: GraphNode }, 'chat'>
 
@@ -82,16 +83,17 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
             #{String(chat.id).padStart(2, '0')}
           </small>
           {answer && (
-            <button
-              type="button"
-              title="ノードを拡大"
-              aria-label="ノードを拡大"
-              aria-haspopup="dialog"
-              className={`nodrag ml-auto ${ghostButtonClass}`}
-              onClick={() => enlarge(chat.id)}
-            >
-              <Icon name="expand" />
-            </button>
+            <Tooltip label="全画面表示" placement="bottom">
+              <button
+                type="button"
+                aria-label="全画面表示"
+                aria-haspopup="dialog"
+                className={`nodrag ml-auto ${ghostButtonClass}`}
+                onClick={() => enlarge(chat.id)}
+              >
+                <Icon name="expand" />
+              </button>
+            </Tooltip>
           )}
         </header>
         <div className="flex flex-col gap-3 p-[13px]">
