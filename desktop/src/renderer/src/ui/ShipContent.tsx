@@ -3,7 +3,7 @@ import hljs from 'highlight.js/lib/common'
 import 'highlight.js/styles/github.css'
 import { useSpace, useGraphStore } from '../persistence'
 import type { GraphNode } from '../domain/node'
-import { Icon } from './Icon'
+import { Icon, type IconName } from './Icon'
 import { Tooltip } from './Tooltip'
 import { buttonClass, fieldClass } from './styles'
 
@@ -24,6 +24,29 @@ export function ShipButton({
         onClick={() => ship(node.id, document)}
       >
         <Icon name="ship" />
+      </button>
+    </Tooltip>
+  )
+}
+
+function ArtifactAction({
+  label,
+  icon,
+  onClick
+}: {
+  label: string
+  icon: IconName
+  onClick: () => void
+}): React.JSX.Element {
+  return (
+    <Tooltip label={label}>
+      <button
+        type="button"
+        aria-label={label}
+        className={`nodrag size-8 shrink-0 p-0! ${buttonClass}`}
+        onClick={onClick}
+      >
+        <Icon name={icon} />
       </button>
     </Tooltip>
   )
@@ -97,16 +120,15 @@ export function ShipContent({
     <section aria-label="実装のプレビュー" className="min-w-0">
       {expanded && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <button
-            className={buttonClass}
+          <ArtifactAction
+            label="フォルダを開く"
+            icon="folder"
             onClick={() =>
               void window.api
                 .checkoutSnapshot(id, node.id)
                 .catch((e: Error) => setOpenError(e.message))
             }
-          >
-            フォルダを開く
-          </button>
+          />
           {changed && (
             <button
               className={buttonClass}
@@ -123,9 +145,11 @@ export function ShipContent({
             </button>
           )}
           {snapshot.kind !== 'code' && (
-            <button className={buttonClass} onClick={() => setSource(!source)}>
-              {source ? 'プレビュー' : 'コード'}
-            </button>
+            <ArtifactAction
+              label={source ? 'プレビュー' : 'コード'}
+              icon={source ? 'preview' : 'code'}
+              onClick={() => setSource(!source)}
+            />
           )}
           {showCode && (
             <select
@@ -140,16 +164,15 @@ export function ShipContent({
             </select>
           )}
           {!showCode && (snapshot.kind === 'ui' || snapshot.kind === 'video') && (
-            <button
-              className={buttonClass}
+            <ArtifactAction
+              label={snapshot.kind === 'ui' ? '画面を開く' : '再生'}
+              icon={snapshot.kind === 'ui' ? 'openWindow' : 'play'}
               onClick={() =>
                 void window.api
                   .openSnapshot(id, node.id)
                   .catch((e: Error) => setOpenError(e.message))
               }
-            >
-              {snapshot.kind === 'ui' ? '画面を開く' : '再生'}
-            </button>
+            />
           )}
         </div>
       )}
