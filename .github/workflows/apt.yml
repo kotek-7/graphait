@@ -1,0 +1,80 @@
+name: Publish APT repository
+
+on:
+  workflow_call:
+    inputs:
+      tag: {type: string, required: true}
+    secrets:
+      APT_SIGNING_KEY: {required: true}
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/apt.yml
+      - packaging/apt/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: graphait-apt-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    permissions:
+      contents: read
+      pages: read
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - run: sudo apt-get update && sudo apt-get install -y reprepro
+      - name: Download and verify release packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REQUESTED_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          release=$(gh release view --json tagName,assets)
+          tag=$(jq -r '.tagName' <<< "$release")
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ -z "$REQUESTED_TAG" || "$REQUESTED_TAG" == "$tag" ]]
+          mkdir packages
+          for arch in amd64 arm64; do
+            name="graphait_${tag#v}_${arch}.deb"
+            digest=$(jq -er --arg name "$name" '.assets[] | select(.name == $name) | .digest | capture("^sha256:(?<hash>[a-f0-9]{64})$").hash' <<< "$release")
+            gh release download "$tag" --pattern "$name" --dir packages
+            echo "$digest  packages/$name" | sha256sum --check --strict
+          done
+          echo "PACKAGE_VERSION=${tag#v}" >> "$GITHUB_ENV"
+      - name: Sign the APT repository
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          trap 'gpgconf --kill gpg-agent; rm -rf "$GNUPGHOME"' EXIT
+          printf '%s' "$APT_SIGNING_KEY" | gpg --batch --import
+          unset APT_SIGNING_KEY
+          packaging/apt/build.sh "$PACKAGE_VERSION" packages site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
