@@ -60,10 +60,10 @@ flowchart LR
 
 ### 2. ノードに至る root-to-node path はコンテクストである
 
-B の回答を開いたとき、そこに至る経路を上にたどれば、なぜその回答が出たかを読み返せます。
+B の回答を開いたとき、そこに至る経路をルートまでさかのぼれば、なぜその回答が出たかを読み返せます。
 
 ```mermaid
-flowchart TD
+flowchart LR
   R["ルート"] ==> A["A"]
   A ==> B["B（対象ノード）"]
   A --> C["C"]
@@ -76,7 +76,7 @@ flowchart TD
 **生成後の書き換え**
 
 ```mermaid
-flowchart TD
+flowchart LR
   A["A　ログインの要件"] --> B["B　セッション方式"]
   X["新しい指示"] -->|"❌ 指示を変える"| A
 ```
@@ -84,7 +84,7 @@ flowchart TD
 **生成後の接続**
 
 ```mermaid
-flowchart TD
+flowchart LR
   A["A　ログインの要件"] --> B["B　セッション方式"]
   C["C　JWT 方式"] -->|"❌ あとから注入する"| B
 ```
