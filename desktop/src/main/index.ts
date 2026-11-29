@@ -83,7 +83,9 @@ app.whenReady().then(async () => {
     })
   }
   const files = join(app.getPath('userData'), 'attachments')
-  handle('spaces:import-file', (source: string) => importFile(files, source))
+  handle('spaces:import-file', (source: Parameters<typeof importFile>[1]) =>
+    importFile(files, source)
+  )
   handle('spaces:reveal-file', (path: string) => {
     if (dirname(dirname(resolve(path))) !== files)
       throw new Error('取り込んだファイルを選んでください。')
