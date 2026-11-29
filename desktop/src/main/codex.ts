@@ -173,11 +173,13 @@ export async function runCodex(
 }
 
 export const codexAgent: GenerationAgent = {
-  async composeFiles(instruction, signal) {
-    return (await runCodex({ instruction, context: [] }, 'files', signal, 900_000)).output
+  async composeFiles(instruction, signal, onPreview) {
+    return (await runCodex({ instruction, context: [] }, 'files', signal, 900_000, onPreview))
+      .output
   },
-  async implement(instruction, cwd, signal) {
-    return (await runCodex({ instruction, cwd, context: [] }, 'answer', signal, 900_000)).output
+  async implement(instruction, cwd, signal, onPreview) {
+    return (await runCodex({ instruction, cwd, context: [] }, 'answer', signal, 900_000, onPreview))
+      .output
   },
   async generate(input, signal, _readTools, onPreview) {
     const { parent, context } = codexInput(input)

@@ -11,7 +11,8 @@ async function request<T>(
 ): Promise<T> {
   const id = onPreview ? crypto.randomUUID() : undefined
   const topic = 'graphait:preview:' + id
-  const receive = (_event: Electron.IpcRendererEvent, text: string): void => onPreview?.(text)
+  const receive = (_event: Electron.IpcRendererEvent, ...args: Parameters<PreviewListener>): void =>
+    onPreview?.(...args)
   if (onPreview) ipcRenderer.on(topic, receive)
   try {
     const result = await ipcRenderer.invoke(channel, space, input, id)
@@ -23,7 +24,7 @@ async function request<T>(
 }
 
 const api: SpaceGenerationApi = {
-  ship: (space, target) => ipcRenderer.invoke('ship:run', space, target),
+  ship: (space, target, onPreview) => request('ship:run', space, target, onPreview),
   readSnapshot: (space, target, path, image) =>
     ipcRenderer.invoke('ship:read', space, target, path, image),
   checkoutChanged: (space, target) => ipcRenderer.invoke('ship:changed', space, target),

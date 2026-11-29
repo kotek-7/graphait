@@ -1,3 +1,4 @@
+import { ActivityLog } from './ActivityLog'
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react'
 import { CARD_WIDTH } from '../domain/layout'
 import type { GraphNode } from '../domain/node'
@@ -100,7 +101,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           <small className="ui-digits font-mono text-[11px] tracking-[0.08em] font-semibold text-ink-question tabular-nums">
             #{String(chat.id).padStart(2, '0')}
           </small>
-          {answer ? (
+          {answer || busy ? (
             <Tooltip label="全画面表示" placement="bottom">
               <button
                 type="button"
@@ -128,6 +129,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           )}
         </header>
         <div className="flex flex-col gap-3 p-[13px]">
+          {busy && <ActivityLog id={chat.id} compact />}
           {chat.snapshot ? (
             <ShipContent node={chat} />
           ) : chat.shipStep === 'design' && chat.output ? (
@@ -140,7 +142,11 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
             </ReadingPreview>
           ) : chat.shipStep ? (
             <div role="status">
-              {busy ? (
+              {busy && preview ? (
+                <pre className="max-h-32 overflow-hidden whitespace-pre-wrap text-xs">
+                  {preview.slice(-1200)}
+                </pre>
+              ) : busy ? (
                 chat.shipStep === 'design' ? (
                   '設計文書を作成中…'
                 ) : (

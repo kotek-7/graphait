@@ -1,3 +1,4 @@
+import type { PreviewListener } from '../renderer/src/api/types'
 import { app, shell, BrowserWindow, ipcMain, dialog } from 'electron'
 import { SpaceDatabase } from './spaces'
 import { loadAgentSettings } from './agentSettings'
@@ -121,7 +122,13 @@ app.whenReady().then(async () => {
   }
   const shutdown = new AbortController()
   app.once('will-quit', () => shutdown.abort())
-  registerShip(handle, join(app.getPath('userData'), 'snapshots'), db, withAgent, shutdown.signal)
+  const ship = registerShip(
+    handle,
+    join(app.getPath('userData'), 'snapshots'),
+    db,
+    withAgent,
+    shutdown.signal
+  )
   let quitting = false
   app.on('before-quit', () => {
     quitting = true
@@ -162,6 +169,7 @@ app.whenReady().then(async () => {
     else win.close()
   })
   for (const [channel, kind] of [
+    ['ship:run', 'ship'],
     ['graphait:generate', 'generate'],
     ['graphait:document', 'createArtifact']
   ] as const) {
@@ -172,21 +180,22 @@ app.whenReady().then(async () => {
       const controller = new AbortController()
       const cancel = (): void => controller.abort()
       let timer: ReturnType<typeof setTimeout> | undefined
-      let latest = ''
+      let latest: Parameters<PreviewListener> = ['']
       const onPreview =
         typeof previewId === 'string'
-          ? (text: string): void => {
-              latest = text
+          ? (...args: Parameters<PreviewListener>): void => {
+              latest = args
               if (timer) return
               timer = setTimeout(() => {
                 timer = undefined
                 if (!controller.signal.aborted && !event.sender.isDestroyed())
-                  event.sender.send('graphait:preview:' + previewId, latest)
+                  event.sender.send('graphait:preview:' + previewId, ...latest)
               }, 32)
             }
           : undefined
       event.sender.once('destroyed', cancel)
       try {
+        if (kind === 'ship') return await ship(id, input, onPreview)
         const saved =
           kind === 'generate' ? db().savedAnswer(id, input) : db().savedDocument(id, input)
         if (saved) return saved
