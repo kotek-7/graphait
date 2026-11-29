@@ -27,6 +27,8 @@ export interface GraphState {
   errors: Record<NodeId, string>
   documentPreviews: Record<NodeId, string>
   pendingDocuments: NodeId[]
+  ship: (id: NodeId, fromDocument?: boolean) => void
+  runShipStep: (id: NodeId) => Promise<void>
   generateDocument: (id: NodeId) => Promise<void>
   documentRoute: { target: NodeId; delays: ReadonlyMap<NodeId, number>; duration: number } | null
   revealDocument: NodeId | null
@@ -55,7 +57,12 @@ export interface GraphState {
   // 選択を置き換え、新しく選んだノードが見える位置へ視点を寄せる。キー操作で選択を移すときに使う。
   focusNode: (id: NodeId) => void
   clearSelection: () => void
-  branch: (parentIds: NodeId[], instruction: string, position?: Position) => NodeId
+  branch: (
+    parentIds: NodeId[],
+    instruction: string,
+    position?: Position,
+    operation?: Pick<GraphNode, 'shipStep' | 'fromDocument'>
+  ) => NodeId
   addFile: (file: ImportedFile, position: Position) => void
   // 回答済みのノードを、回答のない下書きの参照元に加える。
   connect: (sourceId: NodeId, draftId: NodeId) => void
@@ -122,6 +129,43 @@ export function createGraphStore(
 
     documentPreviews: {},
     pendingDocuments: [],
+    ship: (parentId, fromDocument = false) => {
+      const parent = get().nodes.find((n) => n.id === parentId)
+      if (!parent?.output) return
+      const step = fromDocument || parent.shipStep === 'design' ? 'implementation' : 'design'
+      const id = get().branch(
+        [parentId],
+        step === 'design' ? '設計文書を作成する()' : 'Ship()',
+        undefined,
+        { shipStep: step, fromDocument }
+      )
+      set({ enlarged: null })
+      void get().runShipStep(id)
+    },
+    runShipStep: async (id) => {
+      const draft = get().nodes.find((n) => n.id === id)
+      if (!draft?.shipStep || draft.output || get().pending.includes(id)) return
+      set((state) => ({ pending: [...state.pending, id], errors: without(state.errors, id) }))
+      try {
+        if (!graphaitApi.ship) throw new Error('Ship を利用できません。')
+        const result = await graphaitApi.ship(id)
+        set((state) => ({
+          nodes: state.nodes.map((n) =>
+            n.id === id ? { ...n, output: result.output, snapshot: result.snapshot } : n
+          )
+        }))
+        if (draft.shipStep === 'design') get().ship(id)
+      } catch (e) {
+        set((state) => ({
+          errors: {
+            ...state.errors,
+            [id]: e instanceof Error ? e.message : '生成できませんでした。'
+          }
+        }))
+      } finally {
+        set((state) => ({ pending: state.pending.filter((p) => p !== id) }))
+      }
+    },
     generateDocument: async (id) => {
       const { nodes, pendingDocuments } = get()
       const node = nodes.find((candidate) => candidate.id === id)
@@ -187,7 +231,7 @@ export function createGraphStore(
     generate: async (id) => {
       const { nodes, pending } = get()
       const node = nodes.find((candidate) => candidate.id === id)
-      if (!node || node.output || pending.includes(id)) return
+      if (!node || node.shipStep || node.output || pending.includes(id)) return
       set((state) => ({ pending: [...state.pending, id], errors: without(state.errors, id) }))
       try {
         const lookup = (key: NodeId): GraphNode | undefined => nodes.find((n) => n.id === key)
@@ -230,7 +274,7 @@ export function createGraphStore(
     submitDraft: (id) => {
       const { nodes, pending } = get()
       const node = nodes.find((candidate) => candidate.id === id)
-      if (!node || node.output || pending.includes(id)) return
+      if (!node || node.shipStep || node.output || pending.includes(id)) return
       const instruction = node.instruction.trim()
       if (!instruction) return
       set((state) => ({
@@ -306,7 +350,7 @@ export function createGraphStore(
       if (get().selection.length) set({ selection: [] })
     },
 
-    branch: (parentIds, instruction, position) => {
+    branch: (parentIds, instruction, position, operation) => {
       const { nodes, heights } = get()
       const { nodes: next, created } = appendBranch(
         nodes,
@@ -320,6 +364,7 @@ export function createGraphStore(
         },
         position
       )
+      Object.assign(created, operation)
       set({ nodes: next, pendingReveal: created.id })
       return created.id
     },

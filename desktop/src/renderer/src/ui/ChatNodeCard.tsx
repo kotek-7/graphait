@@ -4,6 +4,7 @@ import type { GraphNode } from '../domain/node'
 import { useGraphStore } from '../persistence'
 import { Answer } from './Answer'
 import { DraftEditor } from './DraftEditor'
+import { ShipContent } from './ShipContent'
 import { FileContent } from './FileContent'
 import { FollowUp } from './FollowUp'
 import { Icon } from './Icon'
@@ -39,6 +40,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
   const wireKind = useWireStore((state) =>
     state.wire?.target === chat.id ? state.wire.kind : null
   )
+  const retryShip = useGraphStore((s) => s.runShipStep)
   const busy = useGraphStore((state) => state.pending.includes(chat.id))
   const preview = useGraphStore((state) => state.answerPreviews[chat.id])
   const answer = chat.output || preview
@@ -65,7 +67,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
     <article
       data-document-node
       style={{ width: CARD_WIDTH }}
-      className={`relative rounded-xl border bg-card shadow-card ${
+      className={`${chat.shipStep ? 'ship-card' : ''} relative rounded-xl border bg-card shadow-card ${
         onRoute ? 'border-document' : isSource ? 'border-source' : 'border-card-line'
       } ${outline} ${picking && draft ? 'opacity-50' : ''}`}
       onPointerEnter={() => trace(chat.id)}
@@ -83,7 +85,15 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           }`}
         >
           <Icon
-            name={chat.file ? 'document' : busy ? 'wait' : 'prompt'}
+            name={
+              busy
+                ? 'wait'
+                : chat.snapshot || chat.shipStep === 'implementation'
+                  ? 'ship'
+                  : chat.file || chat.shipStep === 'design'
+                    ? 'document'
+                    : 'prompt'
+            }
             className={`size-3.5 text-ink-question ${busy ? 'animate-spin motion-reduce:animate-none' : ''}`}
           />
           <small className="ui-digits font-mono text-[11px] tracking-[0.08em] font-semibold text-ink-question tabular-nums">
@@ -104,7 +114,31 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           )}
         </header>
         <div className="flex flex-col gap-3 p-[13px]">
-          {chat.file ? (
+          {chat.snapshot ? (
+            <ShipContent node={chat} />
+          ) : chat.shipStep === 'design' && chat.output ? (
+            <ReadingPreview
+              maxHeight={300}
+              label="設計文書の続きを読む"
+              onExpand={() => enlarge(chat.id)}
+            >
+              <Answer source={chat.output} label="設計文書" />
+            </ReadingPreview>
+          ) : chat.shipStep ? (
+            <div role="status">
+              {busy ? (
+                chat.shipStep === 'design' ? (
+                  '設計文書を作成中…'
+                ) : (
+                  '実装中…'
+                )
+              ) : (
+                <button className="nodrag" onClick={() => void retryShip(chat.id)}>
+                  再試行
+                </button>
+              )}
+            </div>
+          ) : chat.file ? (
             <ReadingPreview
               maxHeight={320}
               label="ファイルの詳細を開く"
@@ -125,7 +159,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
               </p>
             </ReadingPreview>
           )}
-          {!chat.file && answer && (
+          {!chat.shipStep && !chat.file && answer && (
             <ReadingPreview
               maxHeight={320}
               label="回答の続きを読む"
@@ -139,7 +173,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
               {error}
             </p>
           )}
-          <FollowUp node={chat} />
+          {(!chat.shipStep || chat.output) && <FollowUp node={chat} />}
         </div>
       </div>
       {(role === 'candidate' || role === 'picked') && !draft && (

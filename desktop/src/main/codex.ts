@@ -7,6 +7,7 @@ import type { CodexTurn } from '../renderer/src/domain/node'
 
 type GenerationContext = (Turn & { codex?: CodexTurn }) | Mention
 interface CodexInput {
+  cwd?: string
   parent?: CodexTurn
   context: GenerationContext[]
   instruction?: string
@@ -96,7 +97,7 @@ async function isTip(
 
 export async function runCodex(
   input: CodexInput,
-  kind: 'answer' | 'document',
+  kind: 'answer' | 'document' | 'files',
   cancel?: AbortSignal,
   timeout = 150_000,
   onPreview?: PreviewListener
@@ -128,7 +129,11 @@ export async function runCodex(
       }
     }
     if (!threadId) {
-      const options = kind === 'document' ? { sandbox: 'read-only' as const } : {}
+      const options = input.cwd
+        ? { cwd: input.cwd, sandbox: 'workspace-write' as const }
+        : kind !== 'answer'
+          ? { sandbox: 'read-only' as const }
+          : {}
       const result = parent
         ? await client.request(
             'thread/fork',
@@ -168,6 +173,12 @@ export async function runCodex(
 }
 
 export const codexAgent: GenerationAgent = {
+  async composeFiles(instruction, signal) {
+    return (await runCodex({ instruction, context: [] }, 'files', signal, 900_000)).output
+  },
+  async implement(instruction, cwd, signal) {
+    return (await runCodex({ instruction, cwd, context: [] }, 'answer', signal, 900_000)).output
+  },
   async generate(input, signal, _readTools, onPreview) {
     const { parent, context } = codexInput(input)
     const { output, codex } = await runCodex(

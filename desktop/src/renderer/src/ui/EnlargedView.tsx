@@ -4,6 +4,7 @@ import { CARD_WIDTH } from '../domain/layout'
 import { useGraphStore } from '../persistence'
 import { Answer } from './Answer'
 import { DocumentContent } from './DocumentControls'
+import { ShipContent } from './ShipContent'
 import { FileContent } from './FileContent'
 import { FollowUp } from './FollowUp'
 import { Icon } from './Icon'
@@ -69,7 +70,9 @@ export function EnlargedView(): React.JSX.Element {
               <DocumentContent node={node} />
             ) : (
               <>
-                {node.file ? (
+                {node.snapshot ? (
+                  <ShipContent key={node.id} node={node} expanded />
+                ) : node.file ? (
                   <FileContent file={node.file} />
                 ) : (
                   <>

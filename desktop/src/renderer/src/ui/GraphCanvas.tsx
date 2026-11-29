@@ -62,7 +62,7 @@ function toEdges(
   return graph.flatMap((chat) =>
     chat.parents.map((parent) => ({
       id: `${parent}-${chat.id}`,
-      source: String(parent),
+      source: chat.fromDocument ? `document-${parent}` : String(parent),
       target: String(chat.id),
       ...(route?.has(chat.id)
         ? {
@@ -103,9 +103,27 @@ export function GraphCanvas(): React.JSX.Element {
   const traced = useGraphStore((state) => state.traced)
   const route = useGraphStore((state) => state.documentRoute)
   const revealDocument = useGraphStore((state) => state.revealDocument)
+  const running = useGraphStore((state) => state.pending)
+  const activeRoute = useMemo(() => {
+    if (route) return route.delays
+    const byId = new Map(graph.map((n) => [n.id, n]))
+    const delays = new Map<number, number>()
+    function visit(id: number): void {
+      const node = byId.get(id)
+      if (!node || delays.has(id)) return
+      delays.set(id, 0)
+      node.parents.forEach(visit)
+      delays.set(
+        id,
+        Math.min(400, Math.max(0, ...node.parents.map((p) => (delays.get(p) ?? 0) + 80)))
+      )
+    }
+    for (const id of running) if (byId.get(id)?.shipStep) visit(id)
+    return delays
+  }, [graph, running, route])
   const edges = useMemo(
     () => [
-      ...toEdges(graph, traced, route?.delays ?? null),
+      ...toEdges(graph, traced, activeRoute),
       ...documents.map((doc) => ({
         id: `artifact-${doc.id}`,
         source: String(doc.data.chat.id),
@@ -113,7 +131,7 @@ export function GraphCanvas(): React.JSX.Element {
         style: { stroke: 'var(--color-document)', strokeDasharray: '5 4' }
       }))
     ],
-    [graph, traced, route, documents]
+    [graph, traced, activeRoute, documents]
   )
 
   useEffect(() => {

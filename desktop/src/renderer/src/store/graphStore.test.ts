@@ -529,3 +529,32 @@ describe('graphStore の丸（出力ソケット）からのドラッグ', () =>
     expect(store.getState().dropWire(4, draft, { x: 0, y: 0 })).toBeNull()
   })
 })
+
+it('Ship from a conversation creates a fresh design even with an attached document; Ship from a document reuses it', async () => {
+  const nodes = demo()
+  const ship = vi.fn(async (id: number): Promise<GraphNode> => ({
+    ...nodes[3],
+    id,
+    output: '固定された結果'
+  }))
+  const store = createGraphStore(nodes, { generate: vi.fn(), createArtifact: vi.fn(), ship })
+  store.getState().ship(4)
+  await vi.waitFor(() => expect(store.getState().nodes.at(-1)?.output).toBe('固定された結果'))
+  expect(
+    store
+      .getState()
+      .nodes.slice(4)
+      .map((n) => [n.id, n.shipStep, n.parents])
+  ).toEqual([
+    [5, 'design', [4]],
+    [6, 'implementation', [5]]
+  ])
+  store.getState().ship(4, true)
+  expect(store.getState().nodes.at(-1)).toMatchObject({
+    id: 7,
+    shipStep: 'implementation',
+    parents: [4],
+    fromDocument: true
+  })
+  expect(store.getState().nodes[3].artifact).toEqual(nodes[3].artifact)
+})

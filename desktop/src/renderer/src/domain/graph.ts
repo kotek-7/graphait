@@ -68,7 +68,8 @@ export function addParent(nodes: GraphNode[], draftId: NodeId, sourceId: NodeId)
   const source = nodes.find((node) => node.id === sourceId)
   if (!source?.output) throw new Error('参照先の回答が見つかりません。')
   const draft = nodes.find((node) => node.id === draftId)
-  if (!draft || draft.output) throw new Error('参照元を足せるのは、回答のない下書きだけです。')
+  if (!draft || draft.output || draft.shipStep)
+    throw new Error('参照元を足せるのは、回答のない下書きだけです。')
   if (draft.parents.includes(sourceId)) throw new Error('すでに接続されています。')
   return nodes.map((node) =>
     node.id === draftId ? { ...node, parents: [...node.parents, sourceId] } : node
@@ -93,6 +94,6 @@ export function wireDrop(
   const target = nodes.find((node) => node.id === targetId)
   if (!target) return null
   if (target.output) return { kind: 'merge', target: target.id }
-  if (isBusy(target.id) || target.parents.includes(sourceId)) return null
+  if (target.shipStep || isBusy(target.id) || target.parents.includes(sourceId)) return null
   return { kind: 'connect', target: target.id }
 }

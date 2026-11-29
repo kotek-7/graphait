@@ -23,6 +23,12 @@ async function request<T>(
 }
 
 const api: SpaceGenerationApi = {
+  ship: (space, target) => ipcRenderer.invoke('ship:run', space, target),
+  readSnapshot: (space, target, path, image) =>
+    ipcRenderer.invoke('ship:read', space, target, path, image),
+  checkoutChanged: (space, target) => ipcRenderer.invoke('ship:changed', space, target),
+  checkoutSnapshot: (space, target) => ipcRenderer.invoke('ship:checkout', space, target),
+  openSnapshot: (space, target) => ipcRenderer.invoke('ship:open', space, target),
   generate: (space, input, onPreview) =>
     request<GenerateOutput>('graphait:generate', space, input, onPreview),
   createArtifact: (space, input, onPreview) =>
