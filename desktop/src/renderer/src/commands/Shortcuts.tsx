@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react'
 import { useReactFlow, useViewportStore } from '@xyflow/react'
-import type { NodeId } from '../domain/node'
 import { useSpace } from '../persistence'
 import { zoomAt } from '../ui/viewport'
 import { registry } from './commands'
 import type { CommandContext } from './context'
 import { dispatchKey, isEditableTarget } from './dispatch'
+import { focusAfterRender, focusNodeInput } from './focus'
 import { useGuideStore } from './guideStore'
 import type { Scope } from './registry'
 
@@ -14,16 +14,6 @@ const readerDialog = (): HTMLDialogElement | null =>
 
 const motion = (): ScrollBehavior =>
   matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
-
-function focusNodeInput(id: NodeId): boolean {
-  const node = `.react-flow__node[data-id="${id}"]`
-  const field = document.querySelector<HTMLElement>(
-    `${node} textarea:not(:disabled), ${node} input[type="text"]:not(:disabled)`
-  )
-  if (!field) return false
-  field.focus({ preventScroll: true })
-  return true
-}
 
 // いま有効な場面。ガイドや拡大表示を開いている間は、その場面の操作だけを受ける。
 function currentScope(graph: CommandContext['graph']): Scope {
@@ -75,6 +65,7 @@ export function Shortcuts(): null {
         close: () => useGuideStore.getState().close()
       },
       focusNodeInput,
+      focusAfterRender,
       editing: () => isEditableTarget(document.activeElement),
       blur: () => (document.activeElement as HTMLElement | null)?.blur()
     }

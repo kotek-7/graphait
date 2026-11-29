@@ -22,6 +22,8 @@ export interface CommandContext {
   guide: { toggle: () => void; close: () => void }
   // ノードの入力欄にフォーカスを移す。移せたら true。
   focusNodeInput: (id: NodeId) => boolean
+  // 新しく足したノードの入力欄へ、描画されたあとでフォーカスを移す。
+  focusAfterRender: (id: NodeId) => void
   // 文字を入力している最中か。
   editing: () => boolean
   blur: () => void

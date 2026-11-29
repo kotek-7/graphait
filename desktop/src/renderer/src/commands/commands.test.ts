@@ -44,6 +44,7 @@ interface Setup {
     toggleGuide: ReturnType<typeof vi.fn>
     closeGuide: ReturnType<typeof vi.fn>
     focusNodeInput: ReturnType<typeof vi.fn>
+    focusAfterRender: ReturnType<typeof vi.fn>
     blur: ReturnType<typeof vi.fn>
   }
   editing: { value: boolean }
@@ -62,6 +63,7 @@ function setup(): Setup {
     toggleGuide: vi.fn(),
     closeGuide: vi.fn(),
     focusNodeInput: vi.fn(() => true),
+    focusAfterRender: vi.fn(),
     blur: vi.fn()
   }
   const ctx: CommandContext = {
@@ -76,6 +78,7 @@ function setup(): Setup {
     reader: { scrollBy: spies.scrollBy, scrollTo: spies.scrollTo, height: () => 600 },
     guide: { toggle: spies.toggleGuide, close: spies.closeGuide },
     focusNodeInput: spies.focusNodeInput,
+    focusAfterRender: spies.focusAfterRender,
     editing: () => editing.value,
     blur: spies.blur
   }
@@ -214,12 +217,22 @@ describe('ノードの操作', () => {
     expect(s.graph.getState().enlarged).toBe(4)
   })
 
-  it('下書きは拡大も合流の起点もできない', () => {
+  it('n で、選んだ回答の子として、新しい下書きを作り、その入力欄へ移る', () => {
+    const s = setup()
+    s.graph.getState().select(4, true)
+    type(s, 'n')
+    const created = s.graph.getState().nodes.at(-1)
+    expect(created).toMatchObject({ parents: [4], instruction: '', output: '' })
+    expect(s.spies.focusAfterRender).toHaveBeenCalledWith(created?.id)
+  })
+
+  it('下書きは拡大も合流の起点も、子を作ることもできない', () => {
     const s = setup()
     const draft = s.graph.getState().branch([4], '')
     s.graph.getState().select(draft, true)
     expect(type(s, 'e')).toBe(false)
     expect(type(s, 'm')).toBe(false)
+    expect(type(s, 'n')).toBe(false)
   })
 })
 
