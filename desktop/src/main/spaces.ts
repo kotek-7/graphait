@@ -45,6 +45,11 @@ export class SpaceDatabase {
             WHERE json_type(data,'$.checkpoint.toolHistory')='array';
           `)
         }
+        if (
+          !this.db.prepare("SELECT 1 FROM pragma_table_info('spaces') WHERE name='directory'").get()
+        ) {
+          this.db.exec('ALTER TABLE spaces ADD COLUMN directory TEXT')
+        }
         this.removeLegacyExample()
         if (!this.db.prepare('SELECT 1 FROM spaces LIMIT 1').get()) {
           this.select(this.insertEmptySpace('最初の Space').id)
@@ -129,6 +134,17 @@ export class SpaceDatabase {
     const updated = this.db.prepare('UPDATE spaces SET name=? WHERE id=?').run(trimmed, id)
     if (!updated.changes) throw new Error('Space が見つかりません。')
     return { id, name: trimmed }
+  }
+
+  directory(id: string): string | undefined {
+    const row = this.db.prepare('SELECT directory FROM spaces WHERE id=?').get(id)
+    if (!row) throw new Error('Space が見つかりません。')
+    return typeof row.directory === 'string' ? row.directory : undefined
+  }
+
+  setDirectory(id: string, directory: string | null): void {
+    const updated = this.db.prepare('UPDATE spaces SET directory=? WHERE id=?').run(directory, id)
+    if (!updated.changes) throw new Error('Space が見つかりません。')
   }
 
   select(id: string): void {

@@ -5,8 +5,9 @@ export interface CodexTurn {
   turnId: string
 }
 
-export type AgentCheckpoint =
+export type AgentCheckpoint = { cwd?: string } & (
   ({ agent: 'codex' } & CodexTurn) | { agent: 'claude'; sessionId: string; messageId: string }
+)
 
 // output が空のノードは下書き。回答が入ったノードは、指示・回答・参照元を固定する。
 export interface ChatNode {

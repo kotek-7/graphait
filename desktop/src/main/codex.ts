@@ -97,7 +97,7 @@ async function isTip(
 
 export async function runCodex(
   input: CodexInput,
-  kind: 'answer' | 'document' | 'files',
+  kind: 'answer' | 'document' | 'files' | 'implementation',
   cancel?: AbortSignal,
   timeout = 150_000,
   onPreview?: PreviewListener
@@ -129,11 +129,14 @@ export async function runCodex(
       }
     }
     if (!threadId) {
-      const options = input.cwd
-        ? { cwd: input.cwd, sandbox: 'workspace-write' as const }
-        : kind !== 'answer'
-          ? { sandbox: 'read-only' as const }
-          : {}
+      const options = {
+        ...(input.cwd ? { cwd: input.cwd } : {}),
+        ...(kind === 'implementation'
+          ? { sandbox: 'workspace-write' as const }
+          : kind !== 'answer'
+            ? { sandbox: 'read-only' as const }
+            : {})
+      }
       const result = parent
         ? await client.request(
             'thread/fork',
@@ -178,33 +181,41 @@ export const codexAgent: GenerationAgent = {
       .output
   },
   async implement(instruction, cwd, signal, onPreview) {
-    return (await runCodex({ instruction, cwd, context: [] }, 'answer', signal, 900_000, onPreview))
-      .output
+    return (
+      await runCodex(
+        { instruction, cwd, context: [] },
+        'implementation',
+        signal,
+        900_000,
+        onPreview
+      )
+    ).output
   },
-  async generate(input, signal, _readTools, onPreview) {
-    const { parent, context } = codexInput(input)
+  async generate(input, signal, _readTools, onPreview, cwd) {
+    const { parent, context } = codexInput(input, cwd)
     const { output, codex } = await runCodex(
-      { parent, context, instruction: input.instruction },
+      { cwd, parent, context, instruction: input.instruction },
       'answer',
       signal,
       undefined,
       onPreview
     )
     if (!codex) throw new Error('Codex の回答の再開地点を取得できませんでした。')
-    return { output, checkpoint: { agent: 'codex', ...codex } }
+    return { output, checkpoint: { agent: 'codex', ...codex, ...(cwd ? { cwd } : {}) } }
   },
-  createArtifact(input, signal, _readTools, onPreview) {
-    return runCodex(codexInput(input), 'document', signal, undefined, onPreview)
+  createArtifact(input, signal, _readTools, onPreview, cwd) {
+    return runCodex(codexInput(input, cwd), 'document', signal, undefined, onPreview)
   }
 }
 
-function codexInput(input: ArtifactInput): CodexInput {
-  const { checkpoint, extra } = planContinuation(input, 'codex')
+function codexInput(input: ArtifactInput, cwd?: string): CodexInput {
+  const { checkpoint, extra } = planContinuation(input, 'codex', cwd)
   function ref(point: typeof checkpoint): CodexTurn | undefined {
     if (point?.agent === 'codex') return { threadId: point.threadId, turnId: point.turnId }
     return undefined
   }
   return {
+    cwd,
     parent: ref(checkpoint),
     context: extra.map((item) => {
       if ('mention' in item) return item

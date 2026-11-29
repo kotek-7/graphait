@@ -19,3 +19,12 @@ it.each<AgentCheckpoint>([
     root
   ])
 })
+
+it('作業フォルダを変更・解除した後は保存済みの会話を新しいセッションに渡す', () => {
+  const checkpoint = { agent: 'claude' as const, sessionId: 's', messageId: 'm', cwd: '/old' }
+  const context = [{ id: 1, parents: [], instruction: '質問', output: '回答', checkpoint }]
+  const input = { sourceIds: [1], context }
+  expect(planContinuation(input, 'claude', '/old')).toEqual({ checkpoint, extra: [] })
+  expect(planContinuation(input, 'claude', '/new')).toEqual({ extra: context })
+  expect(planContinuation(input, 'claude')).toEqual({ extra: context })
+})
