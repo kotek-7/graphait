@@ -21,9 +21,11 @@ export interface GraphState {
   // 入力中の次の指示。ノードごとに持ち、送信か合流の確定で空にする。
   followUps: Record<NodeId, string>
   // 回答を生成中のノード。保存しない。
+  answerPreviews: Record<NodeId, string>
   pending: NodeId[]
   // 生成に失敗したノードの、利用者に見せる message。次に生成を始めるときに消す。
   errors: Record<NodeId, string>
+  documentPreviews: Record<NodeId, string>
   pendingDocuments: NodeId[]
   generateDocument: (id: NodeId) => Promise<void>
   documentRoute: { target: NodeId; delays: ReadonlyMap<NodeId, number>; duration: number } | null
@@ -100,6 +102,7 @@ export function createGraphStore(
     traced: null,
     enlarged: null,
     followUps: {},
+    answerPreviews: {},
     pending: [],
     errors: {},
     merge: null,
@@ -107,21 +110,29 @@ export function createGraphStore(
     revealDocument: null,
     readingDocument: false,
 
+    documentPreviews: {},
     pendingDocuments: [],
     generateDocument: async (id) => {
       const { nodes, pendingDocuments } = get()
       const node = nodes.find((candidate) => candidate.id === id)
       if (!node?.output || node.artifact || pendingDocuments.includes(id)) return
-      set((state) => ({ pendingDocuments: [...state.pendingDocuments, id], errors: without(state.errors, id) }))
+      set((state) => ({
+        pendingDocuments: [...state.pendingDocuments, id],
+        errors: without(state.errors, id)
+      }))
       try {
         const context = conversationPath(node, (key) =>
           nodes.find((candidate) => candidate.id === key)
         )
-        const { output } = await graphaitApi.createArtifact({
-          targetId: id,
-          sourceIds: [id],
-          context: withCheckpoints(context, nodes)
-        })
+        const { output } = await graphaitApi.createArtifact(
+          {
+            targetId: id,
+            sourceIds: [id],
+            context: withCheckpoints(context, nodes)
+          },
+          (text) =>
+            set((state) => ({ documentPreviews: { ...state.documentPreviews, [id]: text } }))
+        )
         set((state) => ({
           nodes: state.nodes.map((candidate) =>
             candidate.id === id && !candidate.artifact
@@ -137,7 +148,10 @@ export function createGraphStore(
           }
         }))
       } finally {
-        set((state) => ({ pendingDocuments: state.pendingDocuments.filter((key) => key !== id) }))
+        set((state) => ({
+          documentPreviews: without(state.documentPreviews, id),
+          pendingDocuments: state.pendingDocuments.filter((key) => key !== id)
+        }))
       }
     },
 
@@ -172,12 +186,15 @@ export function createGraphStore(
           if (!parent?.output) throw new Error('参照先の回答が見つかりません。')
           return parent
         })
-        const { output, checkpoint } = await graphaitApi.generate({
-          targetId: id,
-          instruction: node.instruction,
-          sourceIds: node.parents,
-          context: withCheckpoints(generationContext(sources, lookup), nodes)
-        })
+        const { output, checkpoint } = await graphaitApi.generate(
+          {
+            targetId: id,
+            instruction: node.instruction,
+            sourceIds: node.parents,
+            context: withCheckpoints(generationContext(sources, lookup), nodes)
+          },
+          (text) => set((state) => ({ answerPreviews: { ...state.answerPreviews, [id]: text } }))
+        )
         set((state) => ({
           nodes: state.nodes.map((candidate) =>
             candidate.id === id ? { ...candidate, output, checkpoint } : candidate
@@ -187,7 +204,10 @@ export function createGraphStore(
         const message = error instanceof Error ? error.message : '回答を取得できませんでした。'
         set((state) => ({ errors: { ...state.errors, [id]: message } }))
       } finally {
-        set((state) => ({ pending: state.pending.filter((pendingId) => pendingId !== id) }))
+        set((state) => ({
+          answerPreviews: without(state.answerPreviews, id),
+          pending: state.pending.filter((pendingId) => pendingId !== id)
+        }))
       }
     },
 

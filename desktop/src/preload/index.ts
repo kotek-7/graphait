@@ -1,17 +1,32 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import type { SettingsApi } from './settings'
 import type { SpacesApi, SpaceGenerationApi } from './spaces'
-import type { GenerateOutput, ArtifactOutput } from '../renderer/src/api/types'
+import type { GenerateOutput, ArtifactOutput, PreviewListener } from '../renderer/src/api/types'
 
-async function request<T>(channel: string, space: string, input: unknown): Promise<T> {
-  const result = await ipcRenderer.invoke(channel, space, input)
-  if ('error' in result) throw new Error(result.error)
-  return result
+async function request<T>(
+  channel: string,
+  space: string,
+  input: unknown,
+  onPreview?: PreviewListener
+): Promise<T> {
+  const id = onPreview ? crypto.randomUUID() : undefined
+  const topic = 'graphait:preview:' + id
+  const receive = (_event: Electron.IpcRendererEvent, text: string): void => onPreview?.(text)
+  if (onPreview) ipcRenderer.on(topic, receive)
+  try {
+    const result = await ipcRenderer.invoke(channel, space, input, id)
+    if ('error' in result) throw new Error(result.error)
+    return result
+  } finally {
+    if (onPreview) ipcRenderer.removeListener(topic, receive)
+  }
 }
 
 const api: SpaceGenerationApi = {
-  generate: (space, input) => request<GenerateOutput>('graphait:generate', space, input),
-  createArtifact: (space, input) => request<ArtifactOutput>('graphait:document', space, input)
+  generate: (space, input, onPreview) =>
+    request<GenerateOutput>('graphait:generate', space, input, onPreview),
+  createArtifact: (space, input, onPreview) =>
+    request<ArtifactOutput>('graphait:document', space, input, onPreview)
 }
 
 contextBridge.exposeInMainWorld('api', api)

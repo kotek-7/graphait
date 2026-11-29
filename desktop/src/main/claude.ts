@@ -1,6 +1,6 @@
 import { getSessionMessages, query } from '@anthropic-ai/claude-agent-sdk'
 import type { Options } from '@anthropic-ai/claude-agent-sdk'
-import type { ArtifactInput } from '../renderer/src/api/types'
+import type { ArtifactInput, PreviewListener } from '../renderer/src/api/types'
 import type { AgentCheckpoint } from '../renderer/src/domain/node'
 import { claudeExecutable } from './cliPath'
 import {
@@ -18,7 +18,8 @@ async function run(
   instruction: string,
   document: boolean,
   cancel?: AbortSignal,
-  readTools?: ReadTools
+  readTools?: ReadTools,
+  onPreview?: PreviewListener
 ): Promise<AgentAnswer> {
   if (!instruction.trim()) throw new Error('指示を入力してください。')
   const { checkpoint, extra } = planContinuation(input, 'claude')
@@ -55,6 +56,7 @@ async function run(
       resume: parent?.sessionId,
       ...(fork && parent ? { forkSession: true, resumeSessionAt: parent.messageId } : {}),
       abortController,
+      includePartialMessages: Boolean(onPreview),
       permissionMode: 'dontAsk',
       ...(document ? { tools: [], strictMcpConfig: true, mcpServers: {} } : {}),
       pathToClaudeCodeExecutable: await claudeExecutable()
@@ -62,9 +64,21 @@ async function run(
     signal.throwIfAborted()
     const stream = query({ prompt, options })
     const toolHistory: unknown[] = []
+    let preview = ''
     let messageId: string | undefined
     try {
       for await (const msg of stream) {
+        if (onPreview && msg.type === 'stream_event' && !msg.parent_tool_use_id) {
+          const event = msg.event
+          if (event.type === 'message_start' && preview) {
+            preview = ''
+            onPreview(preview)
+          }
+          if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') {
+            preview += event.delta.text
+            onPreview(preview)
+          }
+        }
         if ((msg.type === 'assistant' || msg.type === 'user') && !msg.parent_tool_use_id) {
           const content = msg.message.content
           if (Array.isArray(content)) {
@@ -106,9 +120,10 @@ async function run(
 }
 
 export const claudeAgent: GenerationAgent = {
-  generate: (input, signal, readTools) => run(input, input.instruction, false, signal, readTools),
-  async createArtifact(input, signal, readTools) {
-    const { output } = await run(input, documentPrompt, true, signal, readTools)
+  generate: (input, signal, readTools, onPreview) =>
+    run(input, input.instruction, false, signal, readTools, onPreview),
+  async createArtifact(input, signal, readTools, onPreview) {
+    const { output } = await run(input, documentPrompt, true, signal, readTools, onPreview)
     return { output }
   }
 }

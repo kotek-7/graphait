@@ -34,6 +34,8 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
       (state.nodes.find((node) => node.id === state.traced)?.parents.includes(chat.id) ?? false)
   )
   const busy = useGraphStore((state) => state.pending.includes(chat.id))
+  const preview = useGraphStore((state) => state.answerPreviews[chat.id])
+  const answer = chat.output || preview
   const error = useGraphStore((state) => state.errors[chat.id])
   const toggleMergeSource = useGraphStore((state) => state.toggleMergeSource)
   const trace = useGraphStore((state) => state.trace)
@@ -78,7 +80,7 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           <small className="font-mono text-[11px] tracking-[0.08em] font-semibold text-ink-question tabular-nums">
             #{String(chat.id).padStart(2, '0')}
           </small>
-          {!draft && (
+          {answer && (
             <button
               type="button"
               title="ノードを拡大"
@@ -95,24 +97,24 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
           {draft ? (
             <DraftEditor node={chat} busy={busy} />
           ) : (
-            <>
-              <ReadingPreview
-                maxHeight={250}
-                label="指示の続きを読む"
-                onExpand={() => enlarge(chat.id)}
-              >
-                <p className="nodrag cursor-text border-b border-divider pb-2.5 text-[0.87em] leading-[1.55] font-medium whitespace-pre-wrap text-ink-question select-text">
-                  {chat.instruction}
-                </p>
-              </ReadingPreview>
-              <ReadingPreview
-                maxHeight={320}
-                label="回答の続きを読む"
-                onExpand={() => enlarge(chat.id)}
-              >
-                <Answer source={chat.output} label="AI の回答" />
-              </ReadingPreview>
-            </>
+            <ReadingPreview
+              maxHeight={250}
+              label="指示の続きを読む"
+              onExpand={() => enlarge(chat.id)}
+            >
+              <p className="nodrag cursor-text border-b border-divider pb-2.5 text-[0.87em] leading-[1.55] font-medium whitespace-pre-wrap text-ink-question select-text">
+                {chat.instruction}
+              </p>
+            </ReadingPreview>
+          )}
+          {answer && (
+            <ReadingPreview
+              maxHeight={320}
+              label="回答の続きを読む"
+              onExpand={() => enlarge(chat.id)}
+            >
+              <Answer source={answer} label="AI の回答" />
+            </ReadingPreview>
           )}
           {error && draft && (
             <p role="alert" className="text-error">

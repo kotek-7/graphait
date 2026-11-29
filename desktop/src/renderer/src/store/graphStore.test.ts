@@ -382,16 +382,19 @@ it('合流ノードの設計文書は対象を含む履歴から一度だけ作�
   await first
   await store.getState().generateDocument(4)
   expect(createArtifact).toHaveBeenCalledTimes(1)
-  expect(createArtifact).toHaveBeenCalledWith({
-    targetId: 4,
-    sourceIds: [4],
-    context: nodes.map(({ id, parents, instruction, output }) => ({
-      id,
-      parents,
-      instruction,
-      output
-    }))
-  })
+  expect(createArtifact).toHaveBeenCalledWith(
+    {
+      targetId: 4,
+      sourceIds: [4],
+      context: nodes.map(({ id, parents, instruction, output }) => ({
+        id,
+        parents,
+        instruction,
+        output
+      }))
+    },
+    expect.any(Function)
+  )
   expect(store.getState().nodes[3].artifact?.markdown).toBe('# 設計')
 })
 
@@ -420,4 +423,37 @@ it('旧形式の再開地点を復元し、親の順序と省略前の履歴を�
     expect.objectContaining({ id: 3, checkpoint: { agent: 'codex', ...other } }),
     { mention: 1, instruction: nodes[0].instruction, output: nodes[0].output }
   ])
+})
+
+it('並行生成中の回答と文書をノードから分離し、失敗と完了でプレビューを破棄する', async () => {
+  const nodes = demo()
+  delete nodes[3].artifact
+  const answer = Promise.withResolvers<GenerateOutput>()
+  const document = Promise.withResolvers<{ output: string }>()
+  const store = createGraphStore(nodes, {
+    generate: (_input, preview) => {
+      preview?.('生成中')
+      return answer.promise
+    },
+    createArtifact: (_input, preview) => {
+      preview?.('# 途中')
+      return document.promise
+    }
+  })
+  const id = store.getState().branch([4], '続き')
+  const before = store.getState().nodes
+  const pending = store.getState().generate(id)
+  const writing = store.getState().generateDocument(4)
+  expect(store.getState().nodes).toBe(before)
+  expect(store.getState().answerPreviews).toEqual({ [id]: '生成中' })
+  expect(store.getState().documentPreviews).toEqual({ 4: '# 途中' })
+  answer.reject(new Error('中断'))
+  await pending
+  expect(store.getState().answerPreviews).toEqual({})
+  expect(store.getState().nodes.at(-1)?.output).toBe('')
+  expect(store.getState().documentPreviews[4]).toBe('# 途中')
+  document.resolve({ output: '# 完成' })
+  await writing
+  expect(store.getState().documentPreviews).toEqual({})
+  expect(store.getState().nodes[3].artifact?.markdown).toBe('# 完成')
 })

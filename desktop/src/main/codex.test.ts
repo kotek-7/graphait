@@ -45,6 +45,19 @@ require('node:readline').createInterface({ input:process.stdin }).on('line', lin
     const output = JSON.stringify([...turns,turn])
     turns.push(turn)
     reply({id,result:{turn}})
+    if (prompt === 'stream') {
+      const notify = (method, data) => reply({method, params:{threadId:p.threadId,turnId:turn.id,...data}})
+      const start = (id, phase) => notify('item/started', {item:{type:'agentMessage',id,phase,text:''}})
+      const delta = (itemId, delta, extra={}) => notify('item/agentMessage/delta', {itemId,delta,...extra})
+      start('progress','commentary')
+      delta('progress','status')
+      start('answer','final_answer')
+      delta('answer','foreign', {threadId:'another'})
+      delta('answer','foreign', {turnId:'another'})
+      delta('answer','first')
+      delta('progress','status')
+      delta('answer',' chunk')
+    }
     if (prompt !== 'wait') {
       reply({method:'item/completed',params:{threadId:p.threadId,turnId:turn.id,item:{type:'agentMessage',text:output}}})
       reply({method:'turn/completed',params:{threadId:p.threadId,turn}})
@@ -132,4 +145,17 @@ it('開始応答を待つ間に中断しても、遅れて届いたターンだ�
   } finally {
     client.close()
   }
+})
+
+it('対象ターンの回答本文だけを順に通知し、完了イベントの本文を返す', async () => {
+  const preview = vi.fn()
+  const result = await runCodex(
+    { context: [], instruction: 'stream' },
+    'answer',
+    undefined,
+    undefined,
+    preview
+  )
+  expect(preview.mock.calls.flat()).toEqual(['', 'first', 'first chunk'])
+  expect(result.output).toContain('"prompt":"stream"')
 })

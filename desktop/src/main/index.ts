@@ -138,7 +138,7 @@ app.whenReady().then(async () => {
     ['graphait:generate', 'generate'],
     ['graphait:document', 'createArtifact']
   ] as const) {
-    ipcMain.handle(channel, async (event, id: string, input) => {
+    ipcMain.handle(channel, async (event, id: string, input, previewId?: string) => {
       if (!fromApp(event)) {
         return { error: 'この画面から生成を開始できません。' }
       }
@@ -148,6 +148,20 @@ app.whenReady().then(async () => {
       binding.count++
       const controller = new AbortController()
       const cancel = (): void => controller.abort()
+      let timer: ReturnType<typeof setTimeout> | undefined
+      let latest = ''
+      const onPreview =
+        typeof previewId === 'string'
+          ? (text: string): void => {
+              latest = text
+              if (timer) return
+              timer = setTimeout(() => {
+                timer = undefined
+                if (!controller.signal.aborted && !event.sender.isDestroyed())
+                  event.sender.send('graphait:preview:' + previewId, latest)
+              }, 32)
+            }
+          : undefined
       event.sender.once('destroyed', cancel)
       try {
         const saved =
@@ -157,16 +171,17 @@ app.whenReady().then(async () => {
           binding.agent === 'claude' ? (await import('./claude')).claudeAgent : codexAgent
         const readTools = (node: number): unknown[] => db().readTools(id, node)
         if (kind === 'generate') {
-          const answer = await agent.generate(input, controller.signal, readTools)
+          const answer = await agent.generate(input, controller.signal, readTools, onPreview)
           controller.signal.throwIfAborted()
           return db().saveAnswer(id, input, answer)
         }
-        const document = await agent.createArtifact(input, controller.signal, readTools)
+        const document = await agent.createArtifact(input, controller.signal, readTools, onPreview)
         controller.signal.throwIfAborted()
         return db().saveDocument(id, input, document, binding.agent)
       } catch (error) {
         return { error: error instanceof Error ? error.message : '生成できませんでした。' }
       } finally {
+        clearTimeout(timer)
         if (--binding.count === 0) pending.delete(id)
         event.sender.removeListener('destroyed', cancel)
       }

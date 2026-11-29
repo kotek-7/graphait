@@ -1,7 +1,7 @@
 import type { ThreadItemsListResponse } from 'graphait-codex/v2/ThreadItemsListResponse'
 import { AppServer } from './appServer'
 import { documentPrompt, planContinuation, type GenerationAgent } from './generation'
-import type { ArtifactInput } from '../renderer/src/api/types'
+import type { ArtifactInput, PreviewListener } from '../renderer/src/api/types'
 import type { Turn, Mention } from '../renderer/src/domain/conversation'
 import type { CodexTurn } from '../renderer/src/domain/node'
 
@@ -94,7 +94,8 @@ export async function runCodex(
   input: CodexInput,
   kind: 'answer' | 'document',
   cancel?: AbortSignal,
-  timeout = 150_000
+  timeout = 150_000,
+  onPreview?: PreviewListener
 ): Promise<{ output: string; codex?: CodexTurn }> {
   const prompt = kind === 'document' ? documentPrompt : 'instruction' in input && input.instruction
   if (typeof prompt !== 'string' || !prompt.trim() || !Array.isArray(input.context)) {
@@ -150,7 +151,7 @@ export async function runCodex(
         signal
       )
     }
-    const result = await client.turn(threadId, prompt, signal)
+    const result = await client.turn(threadId, prompt, signal, onPreview)
     return kind === 'document' ? { output: result.output } : result
   } catch (error) {
     if (deadline.aborted)
@@ -163,18 +164,20 @@ export async function runCodex(
 }
 
 export const codexAgent: GenerationAgent = {
-  async generate(input, signal) {
+  async generate(input, signal, _readTools, onPreview) {
     const { parent, context } = codexInput(input)
     const { output, codex } = await runCodex(
       { parent, context, instruction: input.instruction },
       'answer',
-      signal
+      signal,
+      undefined,
+      onPreview
     )
     if (!codex) throw new Error('Codex の回答の再開地点を取得できませんでした。')
     return { output, checkpoint: { agent: 'codex', ...codex } }
   },
-  createArtifact(input, signal) {
-    return runCodex(codexInput(input), 'document', signal)
+  createArtifact(input, signal, _readTools, onPreview) {
+    return runCodex(codexInput(input), 'document', signal, undefined, onPreview)
   }
 }
 

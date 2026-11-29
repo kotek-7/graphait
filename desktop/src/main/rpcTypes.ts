@@ -16,6 +16,8 @@ import type { TurnStartParams } from 'graphait-codex/v2/TurnStartParams'
 import type { TurnStartResponse } from 'graphait-codex/v2/TurnStartResponse'
 import type { TurnInterruptParams } from 'graphait-codex/v2/TurnInterruptParams'
 import type { TurnInterruptResponse } from 'graphait-codex/v2/TurnInterruptResponse'
+import type { AgentMessageDeltaNotification } from 'graphait-codex/v2/AgentMessageDeltaNotification'
+import type { ItemStartedNotification } from 'graphait-codex/v2/ItemStartedNotification'
 import type { ItemCompletedNotification } from 'graphait-codex/v2/ItemCompletedNotification'
 import type { TurnCompletedNotification } from 'graphait-codex/v2/TurnCompletedNotification'
 
@@ -32,5 +34,7 @@ export interface Methods {
 }
 
 export type TurnNotification =
+  | { method: 'item/agentMessage/delta'; params: AgentMessageDeltaNotification }
+  | { method: 'item/started'; params: ItemStartedNotification }
   | { method: 'item/completed'; params: ItemCompletedNotification }
   | { method: 'turn/completed'; params: TurnCompletedNotification }

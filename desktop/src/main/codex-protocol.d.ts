@@ -1091,6 +1091,23 @@ declare module "graphait-codex/v2/TurnInterruptParams" {
 declare module "graphait-codex/v2/TurnInterruptResponse" {
     export type TurnInterruptResponse = Record<string, never>;
 }
+declare module "graphait-codex/v2/ItemStartedNotification" {
+    import type { ThreadItem } from "graphait-codex/v2/ThreadItem";
+    export type ItemStartedNotification = {
+        item: ThreadItem;
+        threadId: string;
+        turnId: string;
+        startedAtMs: number;
+    };
+}
+declare module "graphait-codex/v2/AgentMessageDeltaNotification" {
+    export type AgentMessageDeltaNotification = {
+        threadId: string;
+        turnId: string;
+        itemId: string;
+        delta: string;
+    };
+}
 declare module "graphait-codex/v2/ItemCompletedNotification" {
     import type { ThreadItem } from "graphait-codex/v2/ThreadItem";
     export type ItemCompletedNotification = {
