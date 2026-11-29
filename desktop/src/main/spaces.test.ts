@@ -11,7 +11,12 @@ describe('Space の保存', () => {
     const file = join(dir, 'spaces.sqlite')
     let db = new SpaceDatabase(file)
     try {
-      expect(db.list().spaces).toHaveLength(1)
+      const initial = db.list()
+      expect(initial.spaces).toEqual([{ id: initial.selected, name: '最初の Space' }])
+      expect(db.load(initial.selected)).toEqual({
+        nodes: [{ id: 1, parents: [], x: 0, y: 0, instruction: '', output: '' }],
+        needsLayout: false
+      })
       expect(() => db.create('  ')).toThrow()
       const a = db.create('  A  ')
       const b = db.create('A')
@@ -52,7 +57,7 @@ describe('Space の保存', () => {
       db = new SpaceDatabase(file)
       expect(db.list()).toMatchObject({
         selected: b.id,
-        spaces: [{ name: 'ロボ研の工具貸出' }, a, b]
+        spaces: [...initial.spaces, a, b]
       })
       expect(a.name).toBe('A')
       expect(db.load(a.id).nodes).toEqual([
@@ -78,6 +83,10 @@ it('回答・文書の書き込みが失敗したら初回のエージェント�
   const connection = new DatabaseSync(file)
   try {
     const { id } = spaces.create('test')
+    const documentSpace = spaces.create('文書')
+    spaces.apply(documentSpace.id, [
+      { type: 'upsert-node', node: { ...spaces.load(documentSpace.id).nodes[0], output: '回答' } }
+    ])
     connection.exec(
       "CREATE TRIGGER refuse BEFORE UPDATE ON nodes BEGIN SELECT RAISE(ABORT,'write failed'); END"
     )
@@ -97,14 +106,14 @@ it('回答・文書の書き込みが失敗したら初回のエージェント�
     expect(spaces.readTools(id, 1)).toEqual([])
     expect(() =>
       spaces.saveDocument(
-        'tool-loan',
+        documentSpace.id,
         { targetId: 1, sourceIds: [1], context: [] },
         { output: '文書' },
         'codex'
       )
     ).toThrow('write failed')
-    expect(spaces.agent('tool-loan')).toBeNull()
-    expect(spaces.load('tool-loan').nodes[0].artifact).toBeUndefined()
+    expect(spaces.agent(documentSpace.id)).toBeNull()
+    expect(spaces.load(documentSpace.id).nodes[0].artifact).toBeUndefined()
   } finally {
     connection.close()
     spaces.close()

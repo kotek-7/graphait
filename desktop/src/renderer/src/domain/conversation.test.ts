@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { conversationPath, generationContext, mergedConversation } from './conversation'
 import type { ChatNode, Lookup } from './node'
-import toolLoan from './fixtures/tool-loan.json'
+import branchMerge from './fixtures/branch-merge.json'
 
 const node = (id: number, parents: number[] = [], output = `回答${id}`): ChatNode => ({
   id,
@@ -99,8 +99,8 @@ describe('generationContext', () => {
   })
 })
 
-describe('デモ「ロボ研の工具貸出」', () => {
-  const nodes = toolLoan as ChatNode[]
+describe('分岐して合流するグラフ', () => {
+  const nodes = branchMerge as ChatNode[]
   const lookup = lookupOf(nodes)
 
   it('統合ノードの履歴は、二つの枝と共通の根を一度ずつ含む', () => {

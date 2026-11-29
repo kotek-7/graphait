@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import type {
   DocumentRequest,
@@ -11,7 +11,6 @@ import type { AgentName } from '../preload/settings'
 import type { Space } from '../preload/spaces'
 import { restoreCheckpoints, type GraphNode } from '../renderer/src/domain/node'
 import type { Change } from '../renderer/src/persistence/repository'
-import demo from '../renderer/src/domain/fixtures/tool-loan.json'
 
 export class SpaceDatabase {
   private readonly db: DatabaseSync
@@ -41,9 +40,9 @@ export class SpaceDatabase {
             WHERE json_type(data,'$.checkpoint.toolHistory')='array';
           `)
         }
+        this.removeLegacyExample()
         if (!this.db.prepare('SELECT 1 FROM spaces LIMIT 1').get()) {
-          this.insertSpace({ id: 'tool-loan', name: 'ロボ研の工具貸出' }, demo as GraphNode[], true)
-          this.select('tool-loan')
+          this.select(this.insertEmptySpace('最初の Space').id)
         }
       })
     } catch (error) {
@@ -80,25 +79,43 @@ export class SpaceDatabase {
     }
   }
 
-  private insertSpace(space: Space, nodes: GraphNode[], layout: boolean): void {
+  private removeLegacyExample(): void {
+    const id = 'tool-loan'
+    if (!this.db.prepare('SELECT 1 FROM spaces WHERE id=? AND agent IS NULL').get(id)) return
+
+    // 初期配置で変わる座標を除き、旧版に同梱したグラフと完全に一致する場合だけ取り除く。
+    const rows = this.db
+      .prepare(
+        "SELECT json_remove(data,'$.x','$.y') AS content, tools FROM nodes WHERE space=? ORDER BY id"
+      )
+      .all(id)
+    if (rows.length !== 4 || rows.some((row) => row.tools !== null)) return
+    const content = rows.map((row) => JSON.parse(String(row.content)))
+    const hash = createHash('sha256').update(JSON.stringify(content)).digest('hex')
+    if (hash !== 'bf116ba0630e21680aafca1b591efcfd2b2116499610c32c2c108f33a00e1a91') return
+
+    const active = this.db.prepare('DELETE FROM active_space WHERE space=?').run(id)
+    this.db.prepare('DELETE FROM nodes WHERE space=?').run(id)
+    this.db.prepare('DELETE FROM spaces WHERE id=?').run(id)
+    if (active.changes) {
+      const next = this.db.prepare('SELECT id FROM spaces ORDER BY rowid LIMIT 1').get()
+      if (next) this.select(String(next.id))
+    }
+  }
+
+  private insertEmptySpace(name: string): Space {
+    const space = { id: randomUUID(), name }
+    this.db.prepare('INSERT INTO spaces(id,name,needs_layout) VALUES (?,?,0)').run(space.id, name)
+    const node: GraphNode = { id: 1, parents: [], x: 0, y: 0, instruction: '', output: '' }
     this.db
-      .prepare('INSERT INTO spaces(id,name,needs_layout) VALUES (?,?,?)')
-      .run(space.id, space.name, Number(layout))
-    const insert = this.db.prepare('INSERT INTO nodes(space,id,data) VALUES (?,?,?)')
-    for (const node of nodes) insert.run(space.id, node.id, JSON.stringify(node))
+      .prepare('INSERT INTO nodes(space,id,data) VALUES (?,?,?)')
+      .run(space.id, node.id, JSON.stringify(node))
+    return space
   }
 
   create(name: string): Space {
-    const space = { id: randomUUID(), name: name.trim() }
-    if (!space.name) throw new Error('Space 名を入力してください。')
-    this.transaction(() =>
-      this.insertSpace(
-        space,
-        [{ id: 1, parents: [], x: 0, y: 0, instruction: '', output: '' }],
-        false
-      )
-    )
-    return space
+    if (!name.trim()) throw new Error('Space 名を入力してください。')
+    return this.transaction(() => this.insertEmptySpace(name.trim()))
   }
 
   select(id: string): void {

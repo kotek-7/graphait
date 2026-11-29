@@ -2,9 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { GraphaitApi, GenerateOutput } from '../api/types'
 import { createGraphStore } from './graphStore'
 import type { GraphNode } from '../domain/node'
-import toolLoan from '../domain/fixtures/tool-loan.json'
+import branchMerge from '../domain/fixtures/branch-merge.json'
 
-const demo = (): GraphNode[] => structuredClone(toolLoan) as GraphNode[]
+const demo = (): GraphNode[] => structuredClone(branchMerge) as GraphNode[]
 
 describe('graphStore', () => {
   it('branch は回答済みのノードの子を足し、見える位置へ寄せる要求を残す', () => {

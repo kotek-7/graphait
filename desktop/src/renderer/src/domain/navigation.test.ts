@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { moveSelection } from './navigation'
 import type { GraphNode } from './node'
-import toolLoan from './fixtures/tool-loan.json'
+import branchMerge from './fixtures/branch-merge.json'
 
 const node = (id: number, parents: number[], x: number, y: number): GraphNode => ({
   id,
@@ -69,7 +69,7 @@ describe('moveSelection', () => {
   })
 
   it('デモの全ノードから、どの向きでも例外なく動く', () => {
-    const nodes = toolLoan as GraphNode[]
+    const nodes = branchMerge as GraphNode[]
     for (const n of nodes) {
       for (const direction of ['up', 'down', 'left', 'right'] as const) {
         expect(() => moveSelection(nodes, n.id, direction)).not.toThrow()
