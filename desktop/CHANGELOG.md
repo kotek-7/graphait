@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/kotek-7/graphait/compare/v0.15.0...v0.16.0) (2026-11-29)
+
+
+### Features
+
+* 成果物のプレビュー操作をアイコンで表示する ([#95](https://github.com/kotek-7/graphait/issues/95)) ([9420fca](https://github.com/kotek-7/graphait/commit/9420fca5f7065b87a83d79f06956d3c8b2fa1d5e))
+
 ## [0.15.0](https://github.com/kotek-7/graphait/compare/v0.14.0...v0.15.0) (2026-11-29)
 
 
