@@ -2,6 +2,7 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { beforeAll, afterAll, afterEach, expect, it, vi } from 'vitest'
+import { editPolicy } from './generation'
 import { AppServer } from './appServer'
 import { closeCodex, runCodex } from './codex'
 
@@ -14,6 +15,11 @@ const reply = obj => console.log(JSON.stringify(obj))
 require('node:readline').createInterface({ input:process.stdin }).on('line', line => {
   const {id, method, params:p} = JSON.parse(line)
   if (id === undefined) return
+  if (['thread/start','thread/resume','thread/fork'].includes(method) &&
+      (p.developerInstructions !== ${JSON.stringify(editPolicy)} || p.sandbox !== undefined || p.config !== undefined)) {
+    reply({id,error:{message:'Missing Graphait edit policy'}})
+    return
+  }
   let result = {}
   if (method === 'thread/start' || method === 'thread/fork') {
     const key = 'thread' + threads.size
