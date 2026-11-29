@@ -1,4 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
+import { useViewportStore } from '@xyflow/react'
+import { CARD_WIDTH } from '../domain/layout'
 import { useGraphStore } from '../persistence'
 import { Answer } from './Answer'
 import { DocumentContent } from './DocumentControls'
@@ -6,7 +8,6 @@ import { FollowUp } from './FollowUp'
 import { Icon } from './Icon'
 import { ghostButtonClass } from './styles'
 
-// ノードを拡大して全文を読む。文字はグラフの倍率が 100% のときと同じ大きさで表示する。
 export function EnlargedView(): React.JSX.Element {
   const id = useGraphStore((state) => state.enlarged)
   const node = useGraphStore((state) => state.nodes.find((candidate) => candidate.id === id))
@@ -14,6 +15,7 @@ export function EnlargedView(): React.JSX.Element {
   const isDocument = useGraphStore((state) => state.readingDocument)
   const enlarge = useGraphStore((state) => state.enlarge)
   const dialog = useRef<HTMLDialogElement>(null)
+  const zoom = useViewportStore((state) => state.transform[2])
   const open = node !== undefined
 
   useEffect(() => {
@@ -31,14 +33,15 @@ export function EnlargedView(): React.JSX.Element {
     <dialog
       ref={dialog}
       data-reader
-      className="m-auto max-h-[80dvh] w-[min(860px,86vw)] overflow-auto rounded-lg border border-card-line shadow-overlay bg-card p-0 text-ink backdrop:bg-black/40"
+      style={{ '--reader-zoom': zoom, '--card-width': `${CARD_WIDTH}px` } as CSSProperties}
+      className="m-auto overflow-auto rounded-lg border border-card-line shadow-overlay bg-card p-0 text-ink backdrop:bg-black/40"
       onClose={() => enlarge(null)}
       onClick={(event) => {
         if (event.target === event.currentTarget) enlarge(null)
       }}
     >
       {node && (
-        <div data-document-node>
+        <div data-document-node style={{ zoom }}>
           <header
             className={`sticky top-0 z-10 flex items-center gap-2 px-2.5 py-1.5 ${isDocument ? 'bg-document-surface' : 'bg-bar'}`}
           >
@@ -60,7 +63,7 @@ export function EnlargedView(): React.JSX.Element {
               <Icon name="collapse" />
             </button>
           </header>
-          <div className="flex flex-col gap-3 p-[clamp(16px,3vw,36px)]">
+          <div className="flex min-w-0 flex-col gap-3 p-[clamp(12px,2.5vw,28px)] [overflow-wrap:anywhere]">
             {isDocument ? (
               <DocumentContent node={node} />
             ) : (
