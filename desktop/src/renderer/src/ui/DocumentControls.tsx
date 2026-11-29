@@ -5,10 +5,11 @@ import { Answer } from './Answer'
 import { Icon } from './Icon'
 import { ReadingPreview } from './ReadingPreview'
 import { buttonClass } from './styles'
+import { Tooltip } from './Tooltip'
 
 export function DocumentButton({ node }: { node: GraphNode }): React.JSX.Element {
   const { store } = useSpace()
-  const label = node.artifact ? '設計文書を開く' : '設計文書を作成'
+  const label = node.artifact ? '設計文書を開く' : '設計文書を出力'
 
   function open(): void {
     const { nodes } = store.getState()
@@ -39,16 +40,17 @@ export function DocumentButton({ node }: { node: GraphNode }): React.JSX.Element
   }
 
   return (
-    <button
-      type="button"
-      data-document-open
-      title={label}
-      aria-label={label}
-      className={`nodrag grid size-[33px] shrink-0 place-items-center rounded border hover:bg-button-hover ${node.artifact ? 'border-document bg-document-surface text-document' : 'border-button-line text-ink'}`}
-      onClick={open}
-    >
-      <Icon name="document" />
-    </button>
+    <Tooltip label={label}>
+      <button
+        type="button"
+        data-document-open
+        aria-label={label}
+        className={`nodrag grid size-[33px] shrink-0 place-items-center rounded border hover:bg-button-hover ${node.artifact ? 'border-document bg-document-surface text-document' : 'border-button-line text-ink'}`}
+        onClick={open}
+      >
+        <Icon name="document" />
+      </button>
+    </Tooltip>
   )
 }
 
