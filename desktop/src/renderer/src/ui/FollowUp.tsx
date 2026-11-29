@@ -20,6 +20,14 @@ export function FollowUp({
   const startMerge = useGraphStore((state) => state.startMerge)
   const disabled = !node.output
 
+  function submit(): void {
+    const instruction = text.trim()
+    if (!instruction || disabled) return
+    setFollowUp(node.id, '')
+    send([node.id], instruction)
+    onSent?.()
+  }
+
   return (
     <div className="flex items-center gap-2">
       <span
@@ -30,32 +38,42 @@ export function FollowUp({
         <Icon name="links" className="size-3.5" />
         {node.parents.length}
       </span>
-      <input
-        type="text"
-        value={text}
-        disabled={disabled}
-        aria-label={`ノード ${node.id} の回答に続けて指示を入力`}
-        placeholder={disabled ? '回答が届くと入力できます' : '次の指示を入力　↵'}
-        enterKeyHint="send"
-        className={`nodrag min-w-0 flex-1 text-sm ${fieldClass}`}
-        onChange={(event) => setFollowUp(node.id, event.target.value)}
-        onKeyDown={(event) => {
-          // 日本語入力の変換を確定する Enter では送信しない。
-          if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.repeat) return
-          event.preventDefault()
-          const instruction = text.trim()
-          if (!instruction) return
-          setFollowUp(node.id, '')
-          send([node.id], instruction)
-          onSent?.()
-        }}
-      />
+      <div className="relative min-w-0 flex-1">
+        <input
+          type="text"
+          value={text}
+          disabled={disabled}
+          aria-label={`ノード ${node.id} の回答に続けて指示を入力`}
+          placeholder={disabled ? '回答が届くと入力できます' : '次の指示を入力'}
+          enterKeyHint="send"
+          className={`nodrag h-10 w-full pr-10! text-base ${fieldClass}`}
+          onChange={(event) => setFollowUp(node.id, event.target.value)}
+          onKeyDown={(event) => {
+            // 日本語入力の変換を確定する Enter では送信しない。
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.repeat) return
+            event.preventDefault()
+            submit()
+          }}
+        />
+        {!disabled && (
+          <button
+            type="button"
+            title="次の指示を送信"
+            aria-label="次の指示を送信"
+            className="nodrag absolute inset-y-0 right-0 grid w-10 place-items-center rounded text-accent hover:bg-button-hover disabled:pointer-events-none disabled:text-ink-muted"
+            disabled={!text.trim()}
+            onClick={submit}
+          >
+            <Icon name="enter" className="size-5!" />
+          </button>
+        )}
+      </div>
       {!disabled && (
         <button
           type="button"
           title="ほかの回答を選んで引き継ぐ"
           aria-label="ほかの回答を選んで引き継ぐ"
-          className={`nodrag size-9 shrink-0 p-0 ${buttonClass}`}
+          className={`nodrag size-9 shrink-0 p-0! ${buttonClass}`}
           onClick={() => {
             startMerge(node.id)
             onSent?.()
