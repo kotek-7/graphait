@@ -20,6 +20,7 @@ describe('Space の保存', () => {
       expect(() => db.create('  ')).toThrow()
       const a = db.create('  A  ')
       const b = db.create('A')
+      db.setDirectory(a.id, dir)
       const node = {
         ...db.load(a.id).nodes[0],
         instruction: '質問',
@@ -59,6 +60,10 @@ describe('Space の保存', () => {
         selected: b.id,
         spaces: [...initial.spaces, a, b]
       })
+      expect(db.directory(a.id)).toBe(dir)
+      expect(db.directory(b.id)).toBeUndefined()
+      db.setDirectory(a.id, null)
+      expect(db.directory(a.id)).toBeUndefined()
       expect(a.name).toBe('A')
       expect(db.load(a.id).nodes).toEqual([
         { ...node, x: 4, y: 9 },

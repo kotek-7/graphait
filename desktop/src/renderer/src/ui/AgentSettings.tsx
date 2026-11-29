@@ -9,12 +9,14 @@ const names = { codex: 'Codex', claude: 'Claude Code' }
 export function AgentSettings(): React.JSX.Element {
   const { id } = useSpace()
   const [settings, setSettings] = useState<AgentPreference>()
+  const [directory, setDirectory] = useState<string>()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
   async function read(): Promise<void> {
     setError('')
     try {
+      setDirectory(await window.spaces.directory(id))
       setSettings(await window.settings.get(id))
     } catch {
       setError('設定を読み込めませんでした。')
@@ -28,6 +30,23 @@ export function AgentSettings(): React.JSX.Element {
       setSettings(await window.settings.set(id, agent))
     } catch {
       setError('設定を保存できませんでした。')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function changeDirectory(clear: boolean): Promise<void> {
+    setSaving(true)
+    setError('')
+    try {
+      if (clear) {
+        await window.spaces.clearDirectory(id)
+        setDirectory(undefined)
+      } else {
+        setDirectory(await window.spaces.chooseDirectory(id))
+      }
+    } catch {
+      setError('作業フォルダを設定できませんでした。')
     } finally {
       setSaving(false)
     }
@@ -80,6 +99,26 @@ export function AgentSettings(): React.JSX.Element {
             </p>
           )
         )}
+        <fieldset className="mt-4" disabled={saving || !settings}>
+          <legend>この Space の作業フォルダ</legend>
+          <p className="my-2 break-all text-xs text-ink-muted">{directory ?? '未設定'}</p>
+          <button
+            type="button"
+            className={ghostButtonClass}
+            onClick={() => void changeDirectory(false)}
+          >
+            {directory ? '変更' : '選択'}
+          </button>
+          {directory && (
+            <button
+              type="button"
+              className={ghostButtonClass}
+              onClick={() => void changeDirectory(true)}
+            >
+              解除
+            </button>
+          )}
+        </fieldset>
         {error && (
           <p role="alert" className="mt-2 text-error">
             {error}

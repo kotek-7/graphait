@@ -71,9 +71,12 @@ export function registerShip(
       while (ancestor && !ancestor.snapshot) {
         ancestor = ancestor.parents.length ? database().node(space, ancestor.parents[0]) : undefined
       }
+      const directory = database().directory(space)
       let ref: SnapshotRef
       if (ancestor?.snapshot) ref = ancestor.snapshot
-      else {
+      else if (directory) {
+        ref = await captureInput(snapshots, directory)
+      } else {
         const picked = await dialog.showOpenDialog({
           title: '実装の開始フォルダを選択',
           properties: ['openDirectory', 'createDirectory']
@@ -112,7 +115,8 @@ export function registerShip(
         { sourceIds: [parent.id], context },
         signal,
         (id) => database().readTools(space, id),
-        onPreview
+        onPreview,
+        database().directory(space)
       )
       return database().saveShipStep(space, draft, design, agentName)
     }

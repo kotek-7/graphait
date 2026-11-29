@@ -31,6 +31,9 @@ export interface Space {
   name: string
 }
 export interface SpacesApi {
+  directory(space: string): Promise<string | undefined>
+  chooseDirectory(space: string): Promise<string | undefined>
+  clearDirectory(space: string): Promise<void>
   importFile(file: File): Promise<ImportedFile>
   revealFile(path: string): Promise<void>
   list(): Promise<{ spaces: Space[]; selected: string }>

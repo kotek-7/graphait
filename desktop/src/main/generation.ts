@@ -25,13 +25,15 @@ export interface GenerationAgent {
     input: GenerateInput,
     signal?: AbortSignal,
     readTools?: ReadTools,
-    onPreview?: PreviewListener
+    onPreview?: PreviewListener,
+    cwd?: string
   ): Promise<AgentAnswer>
   createArtifact(
     input: ArtifactInput,
     signal?: AbortSignal,
     readTools?: ReadTools,
-    onPreview?: PreviewListener
+    onPreview?: PreviewListener,
+    cwd?: string
   ): Promise<ArtifactOutput>
 }
 
@@ -40,7 +42,8 @@ export const documentPrompt =
 
 export function planContinuation(
   input: ArtifactInput,
-  agent: AgentCheckpoint['agent']
+  agent: AgentCheckpoint['agent'],
+  cwd?: string
 ): { checkpoint?: AgentCheckpoint; extra: GenerationContext[] } {
   const turns = new Map(
     input.context.flatMap((item) => ('id' in item ? [[item.id, item] as const] : []))
@@ -53,7 +56,8 @@ export function planContinuation(
       throw new Error('この Space の生成エージェントと履歴が一致しません。')
   }
   const checkpoint = base?.checkpoint
-  if (!checkpoint || !base) return { checkpoint: undefined, extra: input.context }
+  if (!checkpoint || !base || checkpoint.cwd !== cwd)
+    return { checkpoint: undefined, extra: input.context }
   const inherited = new Set<number>()
   const visit = (id: number): void => {
     if (inherited.has(id)) return

@@ -20,15 +20,16 @@ async function run(
   cancel?: AbortSignal,
   readTools?: ReadTools,
   onPreview?: PreviewListener,
-  cwd?: string
+  cwd?: string,
+  implementing = false
 ): Promise<AgentAnswer> {
   if (!instruction.trim()) throw new Error('指示を入力してください。')
-  const { checkpoint, extra } = planContinuation(input, 'claude')
+  const { checkpoint, extra } = planContinuation(input, 'claude', cwd)
   const parent = checkpoint?.agent === 'claude' ? checkpoint : undefined
   const claim = parent && !document && !extra.length && !busy.has(parent.sessionId)
   if (claim) busy.add(parent.sessionId)
   const signal = AbortSignal.any([
-    AbortSignal.timeout(cwd ? 900_000 : 150_000),
+    AbortSignal.timeout(implementing ? 900_000 : 150_000),
     ...(cancel ? [cancel] : [])
   ])
   const abortController = new AbortController()
@@ -62,9 +63,9 @@ async function run(
       abortController,
       includePartialMessages: Boolean(onPreview),
       permissionMode: 'dontAsk',
-      ...(cwd
+      ...(cwd ? { cwd } : {}),
+      ...(implementing
         ? {
-            cwd,
             tools: ['Read', 'Write', 'Edit', 'Glob', 'Grep', 'Bash'],
             allowedTools: ['Write(./**)', 'Edit(./**)'],
             sandbox: { enabled: true, failIfUnavailable: true, allowUnsandboxedCommands: false }
@@ -107,14 +108,16 @@ async function run(
         }
         if (msg.type !== 'result') continue
         signal.throwIfAborted()
-        if (cwd && msg.subtype !== 'success') throw new Error(msg.errors.join('\n') || msg.subtype)
-        if (cwd && msg.subtype === 'success' && msg.is_error)
+        if (implementing && msg.subtype !== 'success')
+          throw new Error(msg.errors.join('\n') || msg.subtype)
+        if (implementing && msg.subtype === 'success' && msg.is_error)
           throw new Error(msg.result || '実装に失敗しました。')
         if (msg.subtype !== 'success' || msg.is_error || !msg.result.trim())
           throw new Error('Claude Code が生成を完了できませんでした。')
         if (!messageId) throw new Error('Claude の回答の再開地点を取得できませんでした。')
         const checkpoint: AgentCheckpoint = {
           agent: 'claude',
+          ...(cwd ? { cwd } : {}),
           sessionId: msg.session_id,
           messageId
         }
@@ -137,11 +140,12 @@ async function run(
 export const claudeAgent: GenerationAgent = {
   composeFiles: async (prompt, signal) => (await run({ context: [] }, prompt, true, signal)).output,
   implement: async (instruction, cwd, signal) =>
-    (await run({ context: [] }, instruction, false, signal, undefined, undefined, cwd)).output,
-  generate: (input, signal, readTools, onPreview) =>
-    run(input, input.instruction, false, signal, readTools, onPreview),
-  async createArtifact(input, signal, readTools, onPreview) {
-    const { output } = await run(input, documentPrompt, true, signal, readTools, onPreview)
+    (await run({ context: [] }, instruction, false, signal, undefined, undefined, cwd, true))
+      .output,
+  generate: (input, signal, readTools, onPreview, cwd) =>
+    run(input, input.instruction, false, signal, readTools, onPreview, cwd),
+  async createArtifact(input, signal, readTools, onPreview, cwd) {
+    const { output } = await run(input, documentPrompt, true, signal, readTools, onPreview, cwd)
     return { output }
   }
 }

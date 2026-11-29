@@ -94,6 +94,17 @@ app.whenReady().then(async () => {
       throw new Error('取り込んだファイルを選んでください。')
     shell.showItemInFolder(path)
   })
+  handle('spaces:directory', (id: string) => db().directory(id))
+  handle('spaces:clear-directory', (id: string) => db().setDirectory(id, null))
+  handle('spaces:choose-directory', async (id: string) => {
+    const picked = await dialog.showOpenDialog({
+      title: 'Space の作業フォルダを選択',
+      defaultPath: db().directory(id),
+      properties: ['openDirectory', 'createDirectory']
+    })
+    if (!picked.canceled && picked.filePaths[0]) db().setDirectory(id, picked.filePaths[0])
+    return db().directory(id)
+  })
   handle('spaces:list', () => db().list())
   handle('spaces:create', (name: string) => db().create(name))
   handle('spaces:rename', (id: string, name: string) => db().rename(id, name))
@@ -202,7 +213,13 @@ app.whenReady().then(async () => {
         return await withAgent(id, async (name, agent) => {
           const readTools = (node: number): unknown[] => db().readTools(id, node)
           if (kind === 'generate') {
-            const answer = await agent.generate(input, controller.signal, readTools, onPreview)
+            const answer = await agent.generate(
+              input,
+              controller.signal,
+              readTools,
+              onPreview,
+              db().directory(id)
+            )
             controller.signal.throwIfAborted()
             return db().saveAnswer(id, input, answer)
           }
@@ -210,7 +227,8 @@ app.whenReady().then(async () => {
             input,
             controller.signal,
             readTools,
-            onPreview
+            onPreview,
+            db().directory(id)
           )
           controller.signal.throwIfAborted()
           return db().saveDocument(id, input, document, name)

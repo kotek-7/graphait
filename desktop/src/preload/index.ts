@@ -45,6 +45,9 @@ const settings: SettingsApi = {
 contextBridge.exposeInMainWorld('settings', settings)
 
 const spaces: SpacesApi = {
+  directory: (id) => ipcRenderer.invoke('spaces:directory', id),
+  chooseDirectory: (id) => ipcRenderer.invoke('spaces:choose-directory', id),
+  clearDirectory: (id) => ipcRenderer.invoke('spaces:clear-directory', id),
   importFile: async (file) => {
     const path = webUtils.getPathForFile(file)
     const source = path || { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }
