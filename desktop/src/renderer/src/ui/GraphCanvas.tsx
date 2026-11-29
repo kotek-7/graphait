@@ -123,6 +123,7 @@ export function GraphCanvas(): React.JSX.Element {
   const width = useViewportStore((state) => state.width)
   const height = useViewportStore((state) => state.height)
   const laidOut = useRef(false)
+  const press = useRef<{ x: number; y: number } | null>(null)
   const container = useRef<HTMLDivElement>(null)
 
   const onNodesChange = useCallback<OnNodesChange<ChatFlowNode | DocumentFlowNode>>(
@@ -243,6 +244,30 @@ export function GraphCanvas(): React.JSX.Element {
       edges={edges}
       nodeTypes={nodeTypes}
       onNodesChange={onNodesChange}
+      onPointerDownCapture={(event) => {
+        press.current = { x: event.clientX, y: event.clientY }
+      }}
+      onNodeDragStart={() => {
+        press.current = null
+      }}
+      onNodeClick={(event, node) => {
+        const start = press.current
+        if (!start || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) return
+        if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey || event.altKey)
+          return
+        if (
+          !(event.target instanceof Element) ||
+          event.target.closest('button, a, input, textarea, select, .react-flow__handle')
+        )
+          return
+        if (window.getSelection()?.type === 'Range') return
+
+        const state = graphStore.getState()
+        const { chat } = node.data
+        const document = node.type === 'document'
+        if (state.merge || (!document && !chat.output && !state.answerPreviews[chat.id])) return
+        state.enlarge(chat.id, document)
+      }}
       minZoom={0.2}
       maxZoom={2}
       nodesConnectable={false}
