@@ -1,16 +1,23 @@
-import { copyFile, mkdir, mkdtemp, open, rm, stat } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, open, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import type { ImportedFile } from '../renderer/src/domain/node'
 
 // 元のファイルが移動・変更されても、同じノードは取り込み時の内容を参照する。
-export async function importFile(root: string, source: string): Promise<ImportedFile> {
-  if (!(await stat(source)).isFile()) throw new Error('ファイルを選んでください。')
-  const name = basename(source)
+export async function importFile(
+  root: string,
+  source: string | { name: string; bytes: Uint8Array }
+): Promise<ImportedFile> {
+  if (typeof source === 'string' && !(await stat(source)).isFile())
+    throw new Error('フォルダーは取り込めません。')
+  const name = typeof source === 'string' ? basename(source) : source.name
+  if (!name || name === '.' || name === '..' || basename(name) !== name)
+    throw new Error('ファイル名が無効です。')
   await mkdir(root, { recursive: true })
   const directory = await mkdtemp(join(root, 'file-'))
   const path = join(directory, name)
   try {
-    await copyFile(source, path)
+    if (typeof source === 'string') await copyFile(source, path)
+    else await writeFile(path, source.bytes)
     const file = await open(path, 'r')
     try {
       const { size } = await file.stat()

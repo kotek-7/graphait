@@ -42,6 +42,10 @@ export function useFileDrop(): {
   const onDrop: DragEventHandler = (event) => {
     if (!event.dataTransfer.types.includes('Files')) return
     event.preventDefault()
+    if (typeof window.spaces?.importFile !== 'function') {
+      setDropError('ファイル取り込みを使うには、Graphait を再起動してください。')
+      return
+    }
     const files = Array.from(event.dataTransfer.files)
     const position = screenToFlowPosition({ x: event.clientX, y: event.clientY })
     setDropError('')
@@ -57,8 +61,12 @@ export function useFileDrop(): {
           ])
           store.getState().addFile({ ...imported, preview }, { x, y: position.y })
           x += CARD_WIDTH + COLUMN_GAP
-        } catch {
-          failed.push(file.name)
+        } catch (error) {
+          const reason =
+            error instanceof Error
+              ? error.message.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, '')
+              : '読み込みに失敗しました。'
+          failed.push(file.name + '（' + reason + '）')
         }
       }
       if (failed.length) setDropError('取り込めませんでした：' + failed.join('、'))

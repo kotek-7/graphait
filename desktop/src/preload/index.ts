@@ -38,7 +38,11 @@ const settings: SettingsApi = {
 contextBridge.exposeInMainWorld('settings', settings)
 
 const spaces: SpacesApi = {
-  importFile: (file) => ipcRenderer.invoke('spaces:import-file', webUtils.getPathForFile(file)),
+  importFile: async (file) => {
+    const path = webUtils.getPathForFile(file)
+    const source = path || { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) }
+    return ipcRenderer.invoke('spaces:import-file', source)
+  },
   revealFile: (path) => ipcRenderer.invoke('spaces:reveal-file', path),
   list: () => ipcRenderer.invoke('spaces:list'),
   create: (name) => ipcRenderer.invoke('spaces:create', name),
