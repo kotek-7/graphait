@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.12.0](https://github.com/kotek-7/graphait/compare/v0.11.0...v0.12.0) (2026-11-29)
+
+
+### Features
+
+* drag from the output socket to create, merge or connect cards (land [#78](https://github.com/kotek-7/graphait/issues/78) on main) ([#80](https://github.com/kotek-7/graphait/issues/80)) ([04d746b](https://github.com/kotek-7/graphait/commit/04d746bf3a0b4feaec338c981bcc752b8b61fa2e))
+
+
+### Bug Fixes
+
+* フッターの疑問符を読みやすくする ([#82](https://github.com/kotek-7/graphait/issues/82)) ([b52ff2d](https://github.com/kotek-7/graphait/commit/b52ff2dba23b91f917e5f5e3a1ae61e156250ea9))
+
 ## [0.11.0](https://github.com/kotek-7/graphait/compare/v0.10.1...v0.11.0) (2026-11-29)
 
 
