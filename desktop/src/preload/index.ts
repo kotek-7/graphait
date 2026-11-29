@@ -29,6 +29,7 @@ const api: SpaceGenerationApi = {
     ipcRenderer.invoke('ship:read', space, target, path, image),
   checkoutChanged: (space, target) => ipcRenderer.invoke('ship:changed', space, target),
   checkoutSnapshot: (space, target) => ipcRenderer.invoke('ship:checkout', space, target),
+  exportSnapshot: (space, target) => ipcRenderer.invoke('ship:export', space, target),
   openSnapshot: (space, target) => ipcRenderer.invoke('ship:open', space, target),
   generate: (space, input, onPreview) =>
     request<GenerateOutput>('graphait:generate', space, input, onPreview),

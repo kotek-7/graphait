@@ -13,6 +13,7 @@ export interface SpaceGenerationApi {
   readSnapshot(space: string, target: number, path: string, image?: boolean): Promise<string>
   checkoutChanged(space: string, target: number): Promise<boolean>
   checkoutSnapshot(space: string, target: number): Promise<void>
+  exportSnapshot(space: string, target: number): Promise<void>
   openSnapshot(space: string, target: number): Promise<void>
   generate(
     space: string,

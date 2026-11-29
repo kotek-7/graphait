@@ -5,6 +5,7 @@ import { previewSnapshot } from './shipPreview'
 import {
   captureInput,
   checkoutSnapshot,
+  exportSnapshot,
   checkoutChanged,
   importCheckout,
   shipSnapshot,
@@ -51,6 +52,11 @@ export function registerShip(
   )
   handle('ship:checkout', async (id: string, target: number) => {
     const path = await checkoutSnapshot(snapshots, snapshot(id, target))
+    const error = await shell.openPath(path)
+    if (error) throw new Error(error)
+  })
+  handle('ship:export', async (id: string, target: number) => {
+    const path = await exportSnapshot(snapshots, snapshot(id, target))
     const error = await shell.openPath(path)
     if (error) throw new Error(error)
   })

@@ -129,6 +129,15 @@ export function ShipContent({
                 .catch((e: Error) => setOpenError(e.message))
             }
           />
+          <ArtifactAction
+            label="開始フォルダに書き出す"
+            icon="copy"
+            onClick={() =>
+              void window.api
+                .exportSnapshot(id, node.id)
+                .catch((e: Error) => setOpenError(e.message))
+            }
+          />
           {changed && (
             <button
               className={buttonClass}

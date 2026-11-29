@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process'
 import { execa } from 'execa'
 import { promisify } from 'node:util'
 import { randomUUID } from 'node:crypto'
-import { mkdir, mkdtemp, rm, stat, lstat, realpath, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, lstat, realpath, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative, isAbsolute, sep } from 'node:path'
 import type { ShipSnapshot } from '../renderer/src/domain/node'
@@ -55,6 +55,18 @@ export function snapshotRepo(root: string, id: string): string {
 const image = /\.(png|jpe?g|webp|gif|avif|svg)$/i
 const video = /\.(mp4|webm|mov|m4v)$/i
 export type SnapshotRef = Pick<ShipSnapshot, 'id' | 'revision'>
+
+// 実装の開始フォルダの場所。スナップショットの保存領域に記録しておき、成果物をそこへ書き出すのに使う。
+// 開始フォルダは読み取り専用の入力なので、Ship の実行中には書き込まない。
+const originFile = 'graphait-origin'
+async function readOrigin(root: string, id: string): Promise<string | null> {
+  const text = await readFile(join(snapshotRepo(root, id), originFile), 'utf8').catch(() => '')
+  return text.trim() || null
+}
+async function copyOrigin(root: string, from: string, to: string): Promise<void> {
+  const origin = await readOrigin(root, from)
+  if (origin) await writeFile(join(snapshotRepo(root, to), originFile), origin)
+}
 
 export async function captureInput(
   root: string,
@@ -113,6 +125,9 @@ export async function captureInput(
       )
     ).trim()
     await cmd('update-ref', 'refs/heads/result', revision)
+    // ローカルの変更の取り込みでは、取り込み元のチェックアウトではなく、親の開始フォルダを引き継ぐ。
+    if (parent) await copyOrigin(root, parent.id, id)
+    else await writeFile(join(repo, originFile), await realpath(start))
     return { id, revision }
   } catch (error) {
     await rm(repo, { recursive: true, force: true })
@@ -139,6 +154,7 @@ export async function shipSnapshot(
     const base = (await cmd('rev-parse', 'FETCH_HEAD')).trim()
     if (base !== start.revision) throw new Error('開始時点の成果物が一致しません。')
     await cmd('update-ref', 'refs/heads/input', base)
+    await copyOrigin(root, start.id, id)
     await cmd('worktree', 'add', '--detach', work, base)
     const answer = (await build(work))
       .trim()
@@ -237,6 +253,40 @@ export async function checkoutSnapshot(root: string, s: ShipSnapshot): Promise<s
   if (await stat(dest).catch(() => null)) return dest
   await mkdir(join(root, 'checkouts'), { recursive: true })
   await git(['clone', '--no-local', '--branch', 'result', '--', repo, dest], root)
+  return dest
+}
+
+// 成果物を、実装の開始フォルダの直下に、新しいサブフォルダとして書き出す。
+// 開始フォルダの既存のファイルには触れず、同名のフォルダがあれば中止する。
+export async function exportSnapshot(
+  root: string,
+  s: ShipSnapshot,
+  now: Date = new Date()
+): Promise<string> {
+  const origin = await readOrigin(root, s.id)
+  if (!origin || !(await stat(origin).catch(() => null))?.isDirectory())
+    throw new Error('書き出し先の開始フォルダが見つかりません。')
+  const pad = (n: number): string => String(n).padStart(2, '0')
+  const stamp =
+    `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-` +
+    `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`
+  const dest = join(origin, 'ship-' + stamp)
+  if (await stat(dest).catch(() => null))
+    throw new Error('同じ名前のフォルダがあります。少し待ってからやり直してください。')
+  const temp = await mkdtemp(join(tmpdir(), 'graphait-export-'))
+  const env = { GIT_INDEX_FILE: join(temp, 'index') }
+  // ベアリポジトリで checkout-index を使うには、作業ツリーの指定が要る（書き出し先は --prefix で指定する）。
+  const repo = ['--git-dir', snapshotRepo(root, s.id), '--work-tree', temp]
+  try {
+    await git([...repo, 'read-tree', s.revision], temp, env)
+    // -f を付けないので、既存のファイルは上書きされない。
+    await git([...repo, 'checkout-index', '-a', '--prefix=' + dest + sep], temp, env)
+  } catch (error) {
+    await rm(dest, { recursive: true, force: true })
+    throw error
+  } finally {
+    await rm(temp, { recursive: true, force: true })
+  }
   return dest
 }
 
