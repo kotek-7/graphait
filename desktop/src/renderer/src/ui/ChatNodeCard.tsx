@@ -10,6 +10,7 @@ import { Icon } from './Icon'
 import { ReadingPreview } from './ReadingPreview'
 import { ghostButtonClass } from './styles'
 import { Tooltip } from './Tooltip'
+import { useWireStore } from './wireStore'
 
 export type ChatFlowNode = Node<{ chat: GraphNode }, 'chat'>
 
@@ -35,6 +36,9 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
       state.traced !== null &&
       (state.nodes.find((node) => node.id === state.traced)?.parents.includes(chat.id) ?? false)
   )
+  const wireKind = useWireStore((state) =>
+    state.wire?.target === chat.id ? state.wire.kind : null
+  )
   const busy = useGraphStore((state) => state.pending.includes(chat.id))
   const preview = useGraphStore((state) => state.answerPreviews[chat.id])
   const answer = chat.output || preview
@@ -45,14 +49,17 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
   const onRoute = useGraphStore((state) => state.documentRoute?.delays.has(chat.id))
   const picking = role !== 'none'
 
+  // 線を引いている間は、落とし先になるカードを強調する。
   const outline =
-    role === 'origin'
-      ? 'outline-2 outline-select-active'
-      : role === 'picked'
-        ? 'outline-2 outline-pick'
-        : selected
-          ? 'outline-1 outline-select'
-          : ''
+    wireKind !== null
+      ? 'outline-2 outline-accent'
+      : role === 'origin'
+        ? 'outline-2 outline-select-active'
+        : role === 'picked'
+          ? 'outline-2 outline-pick'
+          : selected
+            ? 'outline-1 outline-select'
+            : ''
 
   return (
     <article
@@ -162,8 +169,8 @@ export function ChatNodeCard({ data, selected }: NodeProps<ChatFlowNode>): React
         <Handle
           type="source"
           position={Position.Bottom}
-          isConnectable={false}
-          className={`${socket} ${isSource ? 'bg-source!' : ''}`}
+          isConnectable={!picking}
+          className={`${socket} cursor-crosshair hover:bg-accent! ${isSource ? 'bg-source!' : ''}`}
         />
       )}
     </article>

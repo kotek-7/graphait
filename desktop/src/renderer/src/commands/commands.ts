@@ -261,6 +261,21 @@ export const commands: Command<CommandContext>[] = [
     }
   },
   {
+    id: 'node.newChild',
+    title: '新しい下書きのカードを、子として作る',
+    group: 'ノード',
+    scope: 'graph',
+    keys: ['n'],
+    when: canStartMerge,
+    condition: '回答のあるノードを選んでいるとき',
+    reference: OTHER,
+    run: (ctx) => {
+      const node = activeNode(ctx)
+      if (!node) return
+      ctx.focusAfterRender(state(ctx).branch([node.id], ''))
+    }
+  },
+  {
     id: 'node.merge',
     title: '合流を始める（参照元を選ぶ）',
     group: 'ノード',
