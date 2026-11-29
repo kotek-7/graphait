@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/kotek-7/graphait/compare/v0.10.1...v0.11.0) (2026-11-29)
+
+
+### Features
+
+* show labels on hover for card icon buttons ([#76](https://github.com/kotek-7/graphait/issues/76)) ([adc1097](https://github.com/kotek-7/graphait/commit/adc1097d08ee9285719923facbc111722ac73c7f))
+
 ## [0.10.1](https://github.com/kotek-7/graphait/compare/v0.10.0...v0.10.1) (2026-11-29)
 
 
