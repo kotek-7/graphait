@@ -20,7 +20,9 @@ export function ZoomFooter(): React.JSX.Element {
         className={small}
         onClick={toggleGuide}
       >
-        <Icon name="help" className="size-3.5" />
+        <span aria-hidden="true" className="text-[17px] leading-none font-semibold">
+          ?
+        </span>
       </button>
       <div className="ml-auto flex items-center gap-2">
         <button
