@@ -9,7 +9,7 @@ set -- "$schema/InitializeParams.ts" "$schema/InitializeResponse.ts"
 for method in ThreadStart ThreadFork ThreadResume ThreadTurnsList ThreadItemsList ThreadInjectItems TurnStart TurnInterrupt; do
   set -- "$@" "$schema/v2/${method}Params.ts" "$schema/v2/${method}Response.ts"
 done
-for event in ItemCompleted TurnCompleted; do
+for event in ItemStarted AgentMessageDelta ItemCompleted TurnCompleted; do
   set -- "$@" "$schema/v2/${event}Notification.ts"
 done
 pnpm exec tsc --rootDir "$temp" --module amd --target es2022 --skipLibCheck \

@@ -62,7 +62,9 @@ export function DocumentContent({
   const { store } = useSpace()
   const busy = useGraphStore((state) => state.pendingDocuments.includes(node.id))
   const error = useGraphStore((state) => state.errors[node.id])
-  const article = node.artifact && <Answer source={node.artifact.markdown} label="設計文書" />
+  const partial = useGraphStore((state) => state.documentPreviews[node.id])
+  const markdown = node.artifact?.markdown ?? partial
+  const article = markdown && <Answer source={markdown} label="設計文書" />
   function download(): void {
     if (!node.artifact) return
     const url = URL.createObjectURL(
@@ -108,7 +110,7 @@ export function DocumentContent({
             </button>
           </>
         )}
-        {article && (
+        {node.artifact && (
           <button
             type="button"
             className={`nodrag ${buttonClass}`}

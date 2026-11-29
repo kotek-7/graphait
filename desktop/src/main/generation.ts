@@ -1,4 +1,5 @@
 import type {
+  PreviewListener,
   ArtifactInput,
   GenerateInput,
   GenerationContext,
@@ -13,11 +14,17 @@ export interface AgentAnswer extends GenerateOutput {
 export type ReadTools = (node: number) => unknown[]
 
 export interface GenerationAgent {
-  generate(input: GenerateInput, signal?: AbortSignal, readTools?: ReadTools): Promise<AgentAnswer>
+  generate(
+    input: GenerateInput,
+    signal?: AbortSignal,
+    readTools?: ReadTools,
+    onPreview?: PreviewListener
+  ): Promise<AgentAnswer>
   createArtifact(
     input: ArtifactInput,
     signal?: AbortSignal,
-    readTools?: ReadTools
+    readTools?: ReadTools,
+    onPreview?: PreviewListener
   ): Promise<ArtifactOutput>
 }
 

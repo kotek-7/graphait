@@ -1,4 +1,5 @@
 import type {
+  PreviewListener,
   AnswerRequest,
   GenerateOutput,
   DocumentRequest,
@@ -8,8 +9,16 @@ import type { Change } from '../renderer/src/persistence/repository'
 import type { GraphNode } from '../renderer/src/domain/node'
 
 export interface SpaceGenerationApi {
-  generate(space: string, input: AnswerRequest): Promise<GenerateOutput>
-  createArtifact(space: string, input: DocumentRequest): Promise<ArtifactOutput>
+  generate(
+    space: string,
+    input: AnswerRequest,
+    onPreview?: PreviewListener
+  ): Promise<GenerateOutput>
+  createArtifact(
+    space: string,
+    input: DocumentRequest,
+    onPreview?: PreviewListener
+  ): Promise<ArtifactOutput>
 }
 
 export interface Space {

@@ -7,13 +7,13 @@ export function spaceApi(id: string, queue: WriteQueue): GraphaitApi {
     if (queue.status() === 'error') throw new Error('生成に使うノードを保存できませんでした。')
   }
   return {
-    generate: async (input) => {
+    generate: async (input, onPreview) => {
       await flush()
-      return window.api.generate(id, input)
+      return window.api.generate(id, input, onPreview)
     },
-    createArtifact: async (input) => {
+    createArtifact: async (input, onPreview) => {
       await flush()
-      return window.api.createArtifact(id, input)
+      return window.api.createArtifact(id, input, onPreview)
     }
   }
 }

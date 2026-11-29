@@ -15,6 +15,20 @@ beforeEach(() => {
   sdk.getSessionMessages.mockResolvedValue([{ uuid: 'a' }])
   sdk.query.mockImplementation(() => {
     async function* messages(): AsyncGenerator<unknown> {
+      for (const [text, parent] of [
+        ['child', 'tool'],
+        ['do', null],
+        ['ne', null]
+      ]) {
+        yield {
+          type: 'stream_event',
+          parent_tool_use_id: parent,
+          event: {
+            type: 'content_block_delta',
+            delta: { type: 'text_delta', text }
+          }
+        }
+      }
       yield {
         type: 'assistant',
         uuid: 'tool',
@@ -96,4 +110,17 @@ it('文書を専用セッションで作り、失われた参照では開始し�
     claudeAgent.generate({ sourceIds: [1], context: [a], instruction: 'child' })
   ).rejects.toThrow('見つかりません')
   expect(sdk.query).toHaveBeenCalledTimes(1)
+})
+
+it('親エージェントの本文だけをストリーミングする', async () => {
+  const preview = vi.fn()
+  const answer = await claudeAgent.generate(
+    { context: [], instruction: 'root' },
+    undefined,
+    undefined,
+    preview
+  )
+  expect(sdk.query.mock.calls[0][0].options.includePartialMessages).toBe(true)
+  expect(preview.mock.calls.flat()).toEqual(['do', 'done'])
+  expect(answer.output).toBe('done')
 })

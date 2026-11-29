@@ -2,6 +2,7 @@ import { EventEmitter, on } from 'node:events'
 import { cliPath } from './cliPath'
 import { createInterface } from 'node:readline'
 import { execa } from 'execa'
+import type { PreviewListener } from '../renderer/src/api/types'
 import type { CodexTurn } from '../renderer/src/domain/node'
 
 import type { Methods, TurnNotification } from './rpcTypes'
@@ -51,7 +52,12 @@ export class AppServer {
         })
       } else if (message.id !== undefined) {
         this.pending.get(Number(message.id))?.(message)
-      } else if (message.method === 'item/completed' || message.method === 'turn/completed') {
+      } else if (
+        message.method === 'item/started' ||
+        message.method === 'item/agentMessage/delta' ||
+        message.method === 'item/completed' ||
+        message.method === 'turn/completed'
+      ) {
         this.events.emit('notification', message)
       }
     })
@@ -140,7 +146,8 @@ export class AppServer {
   async turn(
     threadId: string,
     text: string,
-    signal: AbortSignal
+    signal: AbortSignal,
+    onPreview?: PreviewListener
   ): Promise<{ output: string; codex: CodexTurn }> {
     const notifications = on(this.events, 'notification', { signal }) as NodeJS.AsyncIterator<
       [TurnNotification]
@@ -159,11 +166,29 @@ export class AppServer {
       )
       turnId = result.turn.id
       let output = ''
+      let itemId: string | undefined
+      let preview = ''
       for await (const [message] of notifications) {
         if (message.params.threadId !== threadId) continue
+        if ('turnId' in message.params && message.params.turnId !== turnId) continue
+        if (onPreview && message.method === 'item/started') {
+          const item = message.params.item
+          if (item.type === 'agentMessage' && item.phase !== 'commentary') {
+            itemId = item.id
+            preview = item.text
+            onPreview(preview)
+          }
+        }
+        if (
+          onPreview &&
+          message.method === 'item/agentMessage/delta' &&
+          message.params.itemId === itemId
+        ) {
+          preview += message.params.delta
+          onPreview(preview)
+        }
         if (
           message.method === 'item/completed' &&
-          message.params.turnId === turnId &&
           message.params.item.type === 'agentMessage' &&
           message.params.item.phase !== 'commentary'
         ) {
